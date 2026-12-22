@@ -112,7 +112,7 @@ class MainActivity : ComponentActivity() {
                     val pos = intent.getLongExtra(
                         PlaybackService.EXTRA_POSITION_MS, 0L
                     )
-                    mediaSession?.seekTo(pos / 1000.0)
+                    mediaSession?.seekTo(pos / 1000.0, false)
                 }
                 PlaybackService.ACTION_STOP -> {
                     mediaSession?.pause()
@@ -373,29 +373,45 @@ class MainActivity : ComponentActivity() {
                 metadata: MediaSession.Metadata
             ) {
                 this@MainActivity.mediaSession = mediaSession
-                if (metadata.title.isNotBlank()) {
-                    currentTitle = metadata.title
+                if (!metadata.title.isNullOrBlank()) {
+                    currentTitle = metadata.title.orEmpty()
                 }
-                if (metadata.artist.isNotBlank()) {
-                    currentChannel = metadata.artist
+                if (!metadata.artist.isNullOrBlank()) {
+                    currentChannel = metadata.artist.orEmpty()
                 }
-                metadata.artwork?.getBitmap(512)?.then { bitmap ->
+                metadata.artwork?.getBitmap(512)?.accept { bitmap ->
                     if (bitmap != null) {
                         currentArtwork = bitmap
                         pushPlaybackService(force = true)
                     }
-                    null
                 }
                 pushPlaybackService(force = true)
             }
 
-            override fun onPlaybackStateChange(
+            override fun onPlay(
                 session: GeckoSession,
-                mediaSession: MediaSession,
-                playing: Boolean
+                mediaSession: MediaSession
             ) {
                 this@MainActivity.mediaSession = mediaSession
-                isPlaying = playing
+                isPlaying = true
+                pushPlaybackService(force = true)
+            }
+
+            override fun onPause(
+                session: GeckoSession,
+                mediaSession: MediaSession
+            ) {
+                this@MainActivity.mediaSession = mediaSession
+                isPlaying = false
+                pushPlaybackService(force = true)
+            }
+
+            override fun onStop(
+                session: GeckoSession,
+                mediaSession: MediaSession
+            ) {
+                this@MainActivity.mediaSession = mediaSession
+                isPlaying = false
                 pushPlaybackService(force = true)
             }
 
