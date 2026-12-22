@@ -43,19 +43,25 @@ browser.webRequest.onBeforeRequest.addListener(
       // Pangkas JSON youtubei player/next sebelum sampai halaman.
       if (host.endsWith("youtube.com") &&
           url.pathname.indexOf("/youtubei/") !== -1 &&
-          (url.pathname.indexOf("/player") !== -1 ||
-           url.pathname.indexOf("/next") !== -1 ||
-           url.pathname.indexOf("/browse") !== -1)) {
+          url.pathname.indexOf("/player") !== -1) {
         const filter = browser.webRequest.filterResponseData(
           details.requestId
         );
         const decoder = new TextDecoder("utf-8");
         const encoder = new TextEncoder();
         let data = "";
+        let passthrough = false;
         filter.ondata = function (event) {
+          if (passthrough) { filter.write(event.data); return; }
           data += decoder.decode(event.data, { stream: true });
+          if (data.length > 2000000) {
+            passthrough = true;
+            filter.write(encoder.encode(data));
+            data = "";
+          }
         };
         filter.onstop = function () {
+          if (passthrough) { filter.close(); return; }
           try {
             data += decoder.decode();
             const json = JSON.parse(data);
@@ -80,11 +86,19 @@ browser.webRequest.onBeforeRequest.addListener(
 
 // Terima email pilihan account picker dari aplikasi, simpan untuk
 // diisi content script login. Bukan cookie/token Chrome.
-try {
-  const port = browser.runtime.connectNative("svip");
-  port.onMessage.addListener(function (msg) {
-    if (msg && msg.email) {
-      browser.storage.local.set({ svipEmail: msg.email });
-    }
-  });
-} catch (e) {}
+function connectNative() {
+  try {
+    const port = browser.runtime.connectNative("svip");
+    port.onMessage.addListener(function (msg) {
+      if (msg && msg.email) {
+        browser.storage.local.set({ svipEmail: msg.email });
+      }
+    });
+    port.onDisconnect.addListener(function () {
+      setTimeout(connectNative, 2000);
+    });
+  } catch (e) {
+    setTimeout(connectNative, 2000);
+  }
+}
+connectNative();

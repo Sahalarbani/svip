@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "SVIP Adblock",
-  "version": "2.1",
+  "version": "2.2",
   "description": "Blokir iklan YouTube untuk SVIP: pangkas data iklan player dan blokir host iklan.",
   "browser_specific_settings": {
     "gecko": {

@@ -288,3 +288,10 @@ Pending uji HP ulang: background layar mati, iklan, login.
   kegagalan cek dicatat ke logcat tag SVIPUpdate, guard CI
   scripts/verify_update_assets.py menguji parsing nama asset nyata
   v1.2.0-v1.2.4 dan isolasi Lite/Gecko/ABI. Lite naik v1.1.5.
+- v1.2.3 di HP user: feed macet skeleton abu-abu. Tersangka dari
+  kode: filterResponseData menahan respons /browse dan /next
+  (feed) sampai selesai; connectNative jalan sebelum aplikasi
+  memasang setMessageDelegate sehingga port mati ("Native
+  manifests are not supported on android"). v1.2.5: pruning hanya
+  /player, cap 2 MB passthrough streaming, connectNative sambung
+  ulang berkala sampai delegate siap. Belum terbukti HP.
