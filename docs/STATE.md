@@ -205,3 +205,12 @@ Kelompok akar masalah, bukan toolchain rusak:
    =true di Gradle.
 Pelajaran: audit seluruh pola dan API target sebelum push,
 jangan push-fix satu-satu.
+- Bagian 2 selesai: commit 37e75c7, CI 51159577058 success
+  (lite+gecko64+gecko32).
+- Rilis gabungan v1.2.0: SVIP-Lite-v1.1.3.apk (pertama, agar
+  updater Lite lama mengambil Lite), SVIP-Gecko-arm64-v8a-v1.2.0.apk,
+  SVIP-Gecko-armeabi-v7a-v1.2.0.apk. Keystore sama untuk semua.
+- Pending uji HP: background layar mati Gecko, adblock ekstensi
+  benar-benar terpasang dan iklan tidak lolos, login Google,
+  startup sat set, kualitas audio, PiP, panel media, popup update
+  Lite dan Gecko, armeabi-v7a di HP 32-bit Android 10+.

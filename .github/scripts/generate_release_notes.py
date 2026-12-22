@@ -13,7 +13,7 @@ lines = [f"SVIP {tag}", ""]
 if msg:
     lines += [msg.splitlines()[0], ""]
 lines += ["Perubahan terakhir:", log or "- Rilis SVIP", "",
-          "Catatan: SVIP membuka YouTube web di WebView sistem.",
+          "Catatan: SVIP (Gecko) asset per ABI arm64-v8a/armeabi-v7a; SVIP Lite WebView universal.",
           "Adblock, background play, dan PiP perlu diuji di perangkat."]
 open("release-notes.md", "w").write("\n".join(lines) + "\n")
 print("release-notes.md ditulis")

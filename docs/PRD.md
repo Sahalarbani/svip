@@ -47,3 +47,13 @@ membuka YouTube web (m.youtube.com).
 
 Extractor, Gecko, login selain lewat halaman Google di WebView,
 download video, komentar custom, Shorts custom.
+
+## Pembaruan keputusan 2026-12-23: dua versi
+
+- SVIP utama = GeckoView 162, package com.arbdevai.svip.gecko,
+  asset terpisah arm64-v8a dan armeabi-v7a (bukan fat APK).
+- SVIP Lite = WebView, package com.arbdevai.svip, universal.
+- Tanpa menu/UI tambahan, logo B, adblock+background selalu nyala,
+  MediaSession terdeteksi sistem, izin di awal, update diam-diam
+  tiap buka + popup hanya bila ada versi baru, updater per asset.
+- Adblock Gecko ekstensi bawaan svip-adblock, bukan uBlock Origin.
