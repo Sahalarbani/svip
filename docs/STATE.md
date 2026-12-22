@@ -266,3 +266,14 @@ Pending uji HP ulang: background layar mati, iklan, login.
 - CI login 51163202263 merah: Autofill.Delegate API lama
   onAutofill/Notify sudah dihapus sejak GeckoView 104; diganti
   onSessionStart/onNodeFocus/onSessionCommit/onSessionCancel.
+- Tes HP kedua user 03:39 WIB, versi sama v1.2.0 (lastUpdate
+  03:23): background BISA termasuk layar mati dan iklan TIDAK ada.
+  Bukti phone-tested jalur Gecko bekerja pada tes kedua.
+  Penjelasan inkonsistensi cold vs warm: buka pertama profil Gecko
+  baru dibuat dan ekstensi dipasang async sementara halaman
+  langsung dimuat, content script kalah balapan; buka berikutnya
+  ekstensi sudah persisten di profil dan aktif sejak
+  document_start, sesi media terbentuk normal. v1.2.2+ memastikan
+  ekstensi terpasang sebelum load pertama agar perilaku berhasil
+  konsisten sejak cold start, tanpa membongkar jalur yang terbukti.
+- v1.2.3 CI 51163567496 success.
