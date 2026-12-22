@@ -107,6 +107,7 @@ class MainActivity : ComponentActivity() {
     private var currentTitle: String = ""
     private var audioFocusRequest: AudioFocusRequest? = null
     private var hasAudioFocus: Boolean = false
+    private var adsPrunedCount by mutableIntStateOf(0)
 
     private val playbackReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -414,8 +415,18 @@ class MainActivity : ComponentActivity() {
                         adblock = value
                         adblockEnabled = value
                         settings.adblockEnabled = value
+                        webView?.evaluateJavascript(
+                            "try{localStorage.setItem('svip_adblock','" +
+                                (if (value) "1" else "0") + "')}catch(e){}",
+                            null
+                        )
                         webView?.reload()
                     }
+                    Text(
+                        "Iklan diblokir sesi ini: " +
+                            (adsPrunedCount + AdBlock.blockedRequestCount),
+                        style = MaterialTheme.typography.bodySmall
+                    )
                     SettingRow("Putar di latar belakang", background) { value ->
                         background = value
                         backgroundEnabled = value
@@ -545,6 +556,11 @@ class MainActivity : ComponentActivity() {
                 DocumentScripts.VISIBILITY_SCRIPT,
                 DocumentScripts.ALLOWED_ORIGINS
             )
+            WebViewCompat.addDocumentStartJavaScript(
+                view,
+                DocumentScripts.AD_PRUNE_SCRIPT,
+                DocumentScripts.ALLOWED_ORIGINS
+            )
         } catch (e: Exception) {
             // Fallback onPageStarted tetap berjalan.
         }
@@ -613,6 +629,9 @@ class MainActivity : ComponentActivity() {
         override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
             if (url != null && isInternalHost(Uri.parse(url).host)) {
                 view.evaluateJavascript(DocumentScripts.VISIBILITY_SCRIPT, null)
+                if (adblockEnabled) {
+                    view.evaluateJavascript(DocumentScripts.AD_PRUNE_SCRIPT, null)
+                }
             }
         }
 
@@ -816,6 +835,15 @@ class MainActivity : ComponentActivity() {
                     abandonAudioFocus()
                     PlaybackService.stop(this@MainActivity)
                 }
+            }
+        }
+
+        @JavascriptInterface
+        fun onAdsBlocked(count: Int) {
+            runOnUiThread {
+                val host = webView?.url?.let { Uri.parse(it).host }
+                if (!isInternalHost(host)) return@runOnUiThread
+                if (count in 1..10000) adsPrunedCount += count
             }
         }
     }

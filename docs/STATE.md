@@ -35,7 +35,7 @@ Terakhir diperbarui: 2026-12-23, perbaikan v1.1.0 berjalan. User tes v1.0.0: log
 
 ## Perbaikan v1.1.0
 
-- [ ] Bagian 1 Background + PiP: spoof visibilitas document-start
+- [x] Bagian 1 Background + PiP (commit dadea38, CI 51145171543 success): spoof visibilitas document-start
   (AndroidX WebKit 1.18.0), WebView tidak di-pause, audio focus,
   WakeLock parsial + MediaSession di service, service tidak berhenti
   saat pause.

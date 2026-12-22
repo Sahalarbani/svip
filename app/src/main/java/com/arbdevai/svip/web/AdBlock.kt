@@ -46,18 +46,25 @@ object AdBlock {
         "/adunit"
     )
 
+    /** Jumlah request host/path iklan yang diblokir sesi ini. */
+    @Volatile
+    var blockedRequestCount: Int = 0
+        private set
+
     fun shouldBlock(uri: Uri): Boolean {
         val host = uri.host?.lowercase() ?: return false
         if (NEVER_BLOCK_SUFFIXES.any { host == it || host.endsWith(".$it") }) {
             return false
         }
         if (BLOCKED_SUFFIXES.any { host == it || host.endsWith(".$it") }) {
+            blockedRequestCount++
             return true
         }
         val path = uri.path?.lowercase() ?: return false
         if (host.endsWith("youtube.com") &&
             BLOCKED_PATH_MARKERS.any { path.contains(it) }
         ) {
+            blockedRequestCount++
             return true
         }
         return false
@@ -76,6 +83,13 @@ object AdBlock {
             'ytm-display-ad-renderer,',
             'ytm-in-feed-ad-layout-renderer,',
             'ytm-ad-slot-renderer,',
+            'ytm-companion-slot-renderer,',
+            'ytm-mealbar-promo-renderer,',
+            'ytm-banner-promo-renderer,',
+            'ytm-statement-banner-renderer,',
+            'ytm-background-promo-renderer,',
+            '.ytp-ad-player-overlay,',
+            '.ytp-ad-action-interstitial,',
             '.ytp-ad-module,',
             '.ytp-ad-overlay-container,',
             '.ytp-ad-text-overlay,',
@@ -90,6 +104,15 @@ object AdBlock {
             if (skip) { skip.click(); }
             var close = document.querySelector('.ytp-ad-overlay-close-button');
             if (close) { close.click(); }
+            var player = document.querySelector('.html5-video-player');
+            var video = document.querySelector('video');
+            if (player && video &&
+                player.classList.contains('ad-showing')) {
+              video.muted = true;
+              if (isFinite(video.duration) && video.duration > 0) {
+                video.currentTime = video.duration;
+              }
+            }
           }, 500);
         })();
     """.trimIndent()
