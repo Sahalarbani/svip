@@ -16,6 +16,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.accounts.AccountManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.view.autofill.AutofillManager
 import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -60,6 +64,8 @@ import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.MediaSession
+import org.mozilla.geckoview.Autofill
+import org.mozilla.geckoview.WebExtension
 
 /**
  * SVIP versi utama: mesin GeckoView (Firefox) membuka YouTube murni
@@ -89,6 +95,8 @@ class MainActivity : ComponentActivity() {
     private var dismissedUpdateVersion: String? = null
     private var pendingInstallFile: java.io.File? = null
     private var permissionStep by mutableIntStateOf(3)
+    private var showAccountPicker by mutableStateOf(false)
+    private var accountPickerOffered: Boolean = false
 
     private var isPlaying: Boolean = false
     private var currentTitle: String = ""
@@ -265,8 +273,13 @@ class MainActivity : ComponentActivity() {
                     .ContentPermission>,
                 hasUserGesture: Boolean
             ) {
-                // Lokasi berubah: tidak ada UI tambahan yang perlu
-                // diperbarui, YouTube murni layar penuh.
+                if (url != null &&
+                    url.contains("accounts.google.com") &&
+                    !accountPickerOffered
+                ) {
+                    accountPickerOffered = true
+                    showAccountPicker = true
+                }
             }
 
             override fun onCanGoBack(
@@ -435,6 +448,33 @@ class MainActivity : ComponentActivity() {
                 pushPlaybackService(force = false)
             }
         }
+        // Autofill Android: password manager/passkey sistem bisa
+        // mengisi form login Google. Cookie Chrome TIDAK bisa
+        // dipindah ke Gecko; ini jalur sah terdekat.
+        newSession.autofillDelegate = object : Autofill.Delegate {
+            override fun onAutofill(
+                session: GeckoSession,
+                notify: Int,
+                node: Autofill.Node?
+            ) {
+                val view = geckoView ?: return
+                val manager = getSystemService(AutofillManager::class.java)
+                    ?: return
+                try {
+                    when (notify) {
+                        Autofill.Notify.SESSION_STARTED ->
+                            manager.requestAutofill(view)
+                        Autofill.Notify.NODE_FOCUSED ->
+                            manager.notifyViewEntered(view)
+                        Autofill.Notify.SESSION_COMMITTED,
+                        Autofill.Notify.SESSION_CANCELED ->
+                            manager.notifyViewExited(view)
+                    }
+                } catch (e: Exception) {
+                    // Autofill tidak tersedia: ketik manual tetap bisa.
+                }
+            }
+        }
         newSession.open(runtime())
         newSession.setActive(true)
         return newSession
@@ -494,6 +534,7 @@ class MainActivity : ComponentActivity() {
                 modifier = Modifier.fillMaxSize(),
                 factory = { context ->
                     val view = GeckoView(context)
+                    view.setAutofillEnabled(true)
                     geckoView = view
                     val newSession = createSession()
                     session = newSession
@@ -550,6 +591,7 @@ class MainActivity : ComponentActivity() {
         }
         UpdateDialog()
         PermissionDialog()
+        AccountPickerDialog()
         popupView?.let { popup ->
             Dialog(onDismissRequest = {
                 popupView = null
@@ -565,6 +607,70 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
+        }
+    }
+
+    @Composable
+    private fun AccountPickerDialog() {
+        if (!showAccountPicker) return
+        AlertDialog(
+            onDismissRequest = { showAccountPicker = false },
+            title = { Text("Login lebih cepat") },
+            text = {
+                Text(
+                    "Pilih email dari akun di HP ini, tidak perlu " +
+                        "mengetik. Setelah itu kamu tinggal verifikasi " +
+                        "atau isi password sekali. Sesi Chrome tidak " +
+                        "bisa dipindah ke SVIP, tetapi setelah sekali " +
+                        "masuk, login tersimpan di SVIP."
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showAccountPicker = false
+                    launchAccountPicker()
+                }) { Text("Pilih email") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAccountPicker = false }) {
+                    Text("Ketik manual")
+                }
+            }
+        )
+    }
+
+    private fun launchAccountPicker() {
+        try {
+            val intent = AccountManager.newChooseAccountIntent(
+                null, null, arrayOf("com.google"), null, null, null, null
+            )
+            startActivityForResult(intent, REQUEST_ACCOUNT_PICKER)
+        } catch (e: Exception) {
+            // Picker tidak tersedia di ROM ini: ketik manual.
+        }
+    }
+
+    @Deprecated("Account picker result")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_ACCOUNT_PICKER) return
+        val email = data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
+            ?: return
+        // Kirim ke ekstensi untuk diisi ke form; salin juga ke
+        // clipboard sebagai cadangan bila pengisian otomatis gagal.
+        GeckoRuntimeHolder.sendEmailToExtension(email)
+        try {
+            val clipboard =
+                getSystemService(ClipboardManager::class.java)
+            clipboard?.setPrimaryClip(
+                ClipData.newPlainText("email", email)
+            )
+        } catch (e: Exception) {
+            // Clipboard tidak tersedia.
         }
     }
 
@@ -787,6 +893,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val HOME_URL = "https://m.youtube.com/"
+        private const val REQUEST_ACCOUNT_PICKER = 42
     }
 }
 
@@ -803,6 +910,19 @@ object GeckoRuntimeHolder {
 
     @Volatile
     private var extensionReady: Boolean = false
+
+    @Volatile
+    private var extensionPort: WebExtension.Port? = null
+
+    fun sendEmailToExtension(email: String) {
+        try {
+            extensionPort?.postMessage(
+                org.json.JSONObject().put("email", email)
+            )
+        } catch (e: Exception) {
+            // Port belum tersambung: clipboard jadi cadangan.
+        }
+    }
 
     /**
      * Pastikan ekstensi bawaan svip-adblock terpasang sebelum
@@ -823,10 +943,21 @@ object GeckoRuntimeHolder {
                 .accept(
                     { extension ->
                         if (extension != null) {
-                            getOrCreate(context).webExtensionController
-                                .setAllowedInPrivateBrowsing(
-                                    extension, true
-                                )
+                            val controller =
+                                getOrCreate(context).webExtensionController
+                            controller.setAllowedInPrivateBrowsing(
+                                extension, true
+                            )
+                            extension.setMessageDelegate(
+                                object : WebExtension.MessageDelegate {
+                                    override fun onConnect(
+                                        port: WebExtension.Port
+                                    ) {
+                                        extensionPort = port
+                                    }
+                                },
+                                "svip"
+                            )
                         }
                         extensionReady = true
                         onReady()
@@ -861,6 +992,7 @@ object GeckoRuntimeHolder {
                     .build()
             )
             .javaScriptEnabled(true)
+            .loginAutofillEnabled(true)
             .build()
         return GeckoRuntime.create(appContext, settings)
     }

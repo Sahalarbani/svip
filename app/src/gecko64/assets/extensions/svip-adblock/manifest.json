@@ -1,18 +1,45 @@
 {
   "manifest_version": 2,
   "name": "SVIP Adblock",
-  "version": "2.0",
+  "version": "2.1",
   "description": "Blokir iklan YouTube untuk SVIP: pangkas data iklan player dan blokir host iklan.",
   "browser_specific_settings": {
-    "gecko": { "id": "svip-adblock@arbdevai" }
+    "gecko": {
+      "id": "svip-adblock@arbdevai"
+    }
   },
-  "permissions": ["webRequest", "webRequestBlocking", "<all_urls>"],
-  "background": { "scripts": ["background.js"] },
+  "permissions": [
+    "webRequest",
+    "webRequestBlocking",
+    "<all_urls>",
+    "nativeMessaging",
+    "storage"
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
   "content_scripts": [
     {
-      "matches": ["*://*.youtube.com/*", "*://youtube.com/*"],
-      "js": ["content.js"],
+      "matches": [
+        "*://*.youtube.com/*",
+        "*://youtube.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "*://accounts.google.com/*"
+      ],
+      "js": [
+        "login.js"
+      ],
+      "run_at": "document_idle",
       "all_frames": true
     }
   ]

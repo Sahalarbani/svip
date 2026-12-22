@@ -248,3 +248,18 @@ Perbaikan menyeluruh v1.2.2 satu commit:
   player/next/browse sebelum sampai halaman, fail-safe.
 - Ekstensi versi 2.0 agar ensureBuiltIn memasang ulang.
 Pending uji HP ulang: background layar mati, iklan, login.
+- v1.2.2 CI 51162079193 success, asset Lite 1.915.211 byte,
+  Gecko arm64 97.581.746, armeabi-v7a 94.608.038.
+- Login v1.2.3: cookie Chrome tidak bisa dipindah ke Gecko dan
+  token akun native hanya aplikasi Google privileged; tidak
+  dijanjikan. Yang dikerjakan dari API GeckoView 162 terbukti:
+  Autofill.Delegate diteruskan ke AutofillManager Android +
+  loginAutofillEnabled + GeckoView autofill enabled (password
+  manager/passkey sistem), account picker sistem
+  (AccountManager.newChooseAccountIntent, tanpa izin akun
+  tambahan) memilih email tanpa mengetik, email dikirim ke
+  ekstensi via native messaging untuk diisi ke form, clipboard
+  cadangan. Sesi persisten: profil Gecko tidak pernah dibersihkan
+  aplikasi, cookie first-party tersimpan antar restart/update.
+  Pending uji HP: picker muncul, email terisi, autofill muncul,
+  sesi tetap login setelah restart/update.

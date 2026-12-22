@@ -83,8 +83,8 @@ jobs:
           G64=$(ls app/build/outputs/apk/gecko64/release/*.apk | head -n 1)
           G32=$(ls app/build/outputs/apk/gecko32/release/*.apk | head -n 1)
           cp "$LITE" "release-assets/SVIP-Lite-v1.1.4.apk"
-          cp "$G64" "release-assets/SVIPGecko-arm64-v8a-v1.2.2.apk"
-          cp "$G32" "release-assets/SVIPGecko-armeabi-v7a-v1.2.2.apk"
+          cp "$G64" "release-assets/SVIPGecko-arm64-v8a-v1.2.3.apk"
+          cp "$G32" "release-assets/SVIPGecko-armeabi-v7a-v1.2.3.apk"
           ls -la release-assets/
 
       - name: Generate Release Notes
@@ -103,5 +103,5 @@ jobs:
           body_path: release-notes.md
           files: |
             release-assets/SVIP-Lite-v1.1.4.apk
-            release-assets/SVIPGecko-arm64-v8a-v1.2.2.apk
-            release-assets/SVIPGecko-armeabi-v7a-v1.2.2.apk
+            release-assets/SVIPGecko-arm64-v8a-v1.2.3.apk
+            release-assets/SVIPGecko-armeabi-v7a-v1.2.3.apk

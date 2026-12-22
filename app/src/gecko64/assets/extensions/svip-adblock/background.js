@@ -77,3 +77,14 @@ browser.webRequest.onBeforeRequest.addListener(
   { urls: ["<all_urls>"] },
   ["blocking"]
 );
+
+// Terima email pilihan account picker dari aplikasi, simpan untuk
+// diisi content script login. Bukan cookie/token Chrome.
+try {
+  const port = browser.runtime.connectNative("svip");
+  port.onMessage.addListener(function (msg) {
+    if (msg && msg.email) {
+      browser.storage.local.set({ svipEmail: msg.email });
+    }
+  });
+} catch (e) {}
