@@ -49,6 +49,14 @@ android {
             )
         }
     }
+    packaging {
+        jniLibs {
+            // Pengganti android:extractNativeLibs=true di manifest
+            // (AGP 9 menolak atribut itu dan mematahkan packaging).
+            useLegacyPackaging = true
+        }
+    }
+
     lint {
         abortOnError = false
     }

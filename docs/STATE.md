@@ -183,3 +183,25 @@ Terakhir diperbarui: 2026-12-23, rilis v1.1.0, pending uji HP. User tes v1.0.0: 
 - CI 51158450240 merah: GeckoView 162 MediaSession pindah
   top-level org.mozilla.geckoview.MediaSession, delegate-nya
   MediaSession.Delegate (bukan GeckoSession.MediaSessionDelegate).
+
+## Audit pola CI merah 5x + run ke-6 (2026-12-23)
+
+Kelompok akar masalah, bukan toolchain rusak:
+1. Run 51156865866/51157505592/51158023315: SATU akar yang sama,
+   sourceSet flavor bersama src/gecko tidak terbaca AGP 9.1.1
+   lewat srcDirs/srcDir/setSrcDirs, MainActivity Gecko tidak ikut
+   kompilasi. Tiga push mengulang tebakan API Gradle yang sama
+   tanpa memeriksa seluruh pola dulu. Perbaikan terbukti:
+   direktori flavor standar src/gecko64 + src/gecko32.
+2. Run 51158450240/51158879627: kode Gecko ditulis dari ingatan
+   API lama, bukan API 162 terverifikasi. MediaSession pindah
+   top-level, delegate onPlay/onPause/onStop terpisah, seekTo dua
+   argumen, metadata nullable. Semua instance diperiksa terhadap
+   api.txt GeckoView dan diperbaiki sekaligus.
+3. Run ke-6 51159224246: kompilasi semua flavor lolos, gagal
+   packageLiteRelease karena android:extractNativeLibs=true di
+   manifest ditolak AGP 9. Perbaikan menyeluruh satu commit:
+   atribut manifest dihapus, packaging.jniLibs.useLegacyPackaging
+   =true di Gradle.
+Pelajaran: audit seluruh pola dan API target sebelum push,
+jangan push-fix satu-satu.
