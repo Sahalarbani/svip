@@ -86,3 +86,20 @@ Terakhir diperbarui: 2026-12-23, rilis v1.1.0, pending uji HP. User tes v1.0.0: 
 - Alur izin awal berurutan dan tidak muncul berulang setelah ditolak.
 - Popup update muncul dari v1.0.0 ke v1.1.0 dan install berhasil.
 - Logo B terbaca tegas di launcher.
+
+## Perbaikan v1.1.1 (video tidak bisa diputar, log DevMCP 2026-12-23)
+
+- Bukti log 02:28-02:30 WIB: pola berulang Chromium requestAudioFocus,
+  lalu aplikasi requestAudioFocus CONTENT_TYPE_MUSIC clientId berbeda,
+  lalu Chromium abandonAudioFocus + MediaSessionStack
+  onPlaybackStateChanged, berulang tiap beberapa detik.
+- Akar masalah dari kode: PlaybackBridge.onPlaybackState(playing=true)
+  memanggil requestAudioFocus() AUDIOFOCUS_GAIN, dan listener
+  AUDIOFOCUS_LOSS menjalankan PAUSE_SCRIPT. Request kedua dalam
+  aplikasi yang sama mencuri fokus dari WebView Chromium, video pause,
+  monitor melapor lagi, loop request/abandon tidak berhenti.
+- [x] Bagian 1: request audio focus aplikasi dihapus sepenuhnya.
+  Chromium pemilik audio focus media web; MediaSession dan foreground
+  service tetap jalan. Tidak ada lagi jalur pause dari listener fokus.
+- Tile memory/GPU image_reader di log dicatat sebagai kemungkinan efek
+  samping loop, belum terbukti penyebab terpisah.

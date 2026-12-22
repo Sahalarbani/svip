@@ -25,9 +25,6 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.net.http.SslError
 import android.os.Bundle
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
-import android.media.AudioManager
 import android.os.Message
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
@@ -99,8 +96,6 @@ class MainActivity : ComponentActivity() {
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private var isPlaying: Boolean = false
     private var currentTitle: String = ""
-    private var audioFocusRequest: AudioFocusRequest? = null
-    private var hasAudioFocus: Boolean = false
     private var adsPrunedCount by mutableIntStateOf(0)
     // Langkah izin awal: 0 notifikasi, 1 install update, 2 baterai, 3 selesai.
     private var permissionStep by mutableIntStateOf(3)
@@ -127,7 +122,6 @@ class MainActivity : ComponentActivity() {
                 }
                 PlaybackService.ACTION_STOP -> {
                     webView?.evaluateJavascript(PlaybackMonitor.PAUSE_SCRIPT, null)
-                    abandonAudioFocus()
                     PlaybackService.stop(this@MainActivity)
                 }
             }
@@ -363,38 +357,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun requestAudioFocus() {
-        if (hasAudioFocus) return
-        val manager = getSystemService(AudioManager::class.java) ?: return
-        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build()
-            )
-            .setOnAudioFocusChangeListener { change ->
-                if (change == AudioManager.AUDIOFOCUS_LOSS) {
-                    hasAudioFocus = false
-                    webView?.evaluateJavascript(PlaybackMonitor.PAUSE_SCRIPT, null)
-                }
-            }
-            .build()
-        audioFocusRequest = request
-        hasAudioFocus =
-            manager.requestAudioFocus(request) ==
-                AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-    }
-
-    private fun abandonAudioFocus() {
-        val manager = getSystemService(AudioManager::class.java)
-        val request = audioFocusRequest
-        if (manager != null && request != null) {
-            manager.abandonAudioFocusRequest(request)
-        }
-        audioFocusRequest = null
-        hasAudioFocus = false
-    }
+    // Audio focus SENGAJA tidak diminta aplikasi ini. Chromium WebView
+    // sudah meminta audio focus untuk media web; log DevMCP 2026-12-23
+    // membuktikan request AUDIOFOCUS_GAIN kedua dari aplikasi yang sama
+    // mencuri fokus dari WebView, Chromium abandon, video pause, lalu
+    // monitor melapor playing lagi dan loop berulang. MediaSession dan
+    // foreground service tetap jalan tanpa request fokus terpisah.
 
     override fun onDestroy() {
         try {
@@ -402,7 +370,6 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) {
             // Receiver sudah terlepas.
         }
-        abandonAudioFocus()
         PlaybackService.stop(this)
         popupWebView?.destroy()
         popupWebView = null
@@ -847,9 +814,6 @@ class MainActivity : ComponentActivity() {
                 if (!isInternalHost(host)) return@runOnUiThread
                 isPlaying = playing
                 currentTitle = title.removeSuffix(" - YouTube").trim()
-                if (playing) {
-                    requestAudioFocus()
-                }
                 if (backgroundEnabled && hasVideo) {
                     // Pause tidak menghentikan service: notifikasi berubah
                     // jadi dijeda dan user bisa melanjutkan dari latar.
@@ -859,7 +823,6 @@ class MainActivity : ComponentActivity() {
                         positionMs, durationMs
                     )
                 } else if (!hasVideo) {
-                    abandonAudioFocus()
                     PlaybackService.stop(this@MainActivity)
                 }
             }
