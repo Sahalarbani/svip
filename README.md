@@ -5,7 +5,7 @@ tanpa menu tambahan. Dua versi:
 
 - **SVIP** (utama): mesin GeckoView 162 (Firefox), package
   `com.arbdevai.svip.gecko`. Asset terpisah per ABI:
-  `SVIP-Gecko-arm64-v8a-*.apk` dan `SVIP-Gecko-armeabi-v7a-*.apk`.
+  `SVIPGecko-arm64-v8a-*.apk` dan `SVIPGecko-armeabi-v7a-*.apk`.
 - **SVIP Lite**: WebView sistem, package `com.arbdevai.svip`,
   satu APK universal `SVIP-Lite-*.apk`.
 

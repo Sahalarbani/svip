@@ -15,8 +15,8 @@ android {
         applicationId = "com.arbdevai.svip"
         minSdk = 29
         targetSdk = 36
-        versionCode = 10103
-        versionName = "1.1.3"
+        versionCode = 10104
+        versionName = "1.1.4"
     }
 
     flavorDimensions += "engine"
@@ -31,21 +31,21 @@ android {
         create("gecko64") {
             dimension = "engine"
             applicationIdSuffix = ".gecko"
-            versionCode = 10200
-            versionName = "1.2.0"
+            versionCode = 10201
+            versionName = "1.2.1"
             ndk { abiFilters += "arm64-v8a" }
             buildConfigField(
-                "String", "UPDATE_ASSET_PREFIX", "\"SVIP-Gecko-\""
+                "String", "UPDATE_ASSET_PREFIX", "\"SVIPGecko-\""
             )
         }
         create("gecko32") {
             dimension = "engine"
             applicationIdSuffix = ".gecko"
-            versionCode = 10200
-            versionName = "1.2.0"
+            versionCode = 10201
+            versionName = "1.2.1"
             ndk { abiFilters += "armeabi-v7a" }
             buildConfigField(
-                "String", "UPDATE_ASSET_PREFIX", "\"SVIP-Gecko-\""
+                "String", "UPDATE_ASSET_PREFIX", "\"SVIPGecko-\""
             )
         }
     }
@@ -76,8 +76,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

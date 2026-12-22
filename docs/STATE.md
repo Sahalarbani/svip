@@ -214,3 +214,11 @@ jangan push-fix satu-satu.
   benar-benar terpasang dan iklan tidak lolos, login Google,
   startup sat set, kualitas audio, PiP, panel media, popup update
   Lite dan Gecko, armeabi-v7a di HP 32-bit Android 10+.
+- Rilis v1.2.0 CI 51160189859 success, tetapi audit asset:
+  Lite 27.068.565 byte (minify mati membuat dex Compose 26 MB,
+  tidak layak untuk Lite) dan urutan asset API menaruh Gecko
+  sebelum Lite sehingga updater Lite lama (prefix SVIP-) bisa
+  mengunduh APK Gecko. Perbaikan menyeluruh v1.2.1: minify+shrink
+  nyala lagi dengan keep org.mozilla.**, asset Gecko diganti
+  prefix SVIPGecko- (tidak cocok prefix updater lama), Lite
+  v1.1.4, Gecko v1.2.1. Risiko R8 Gecko pending uji HP.
