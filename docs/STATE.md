@@ -1,6 +1,6 @@
 # STATE SVIP
 
-Terakhir diperbarui: 2026-12-23, Bagian 5 (rilis v1.0.0).
+Terakhir diperbarui: 2026-12-23, rilis v1.0.0 selesai, pending uji HP.
 
 ## Status bagian
 
@@ -8,7 +8,7 @@ Terakhir diperbarui: 2026-12-23, Bagian 5 (rilis v1.0.0).
 - [x] Bagian 2 Adblock — commit 8e9e3f8, CI 51140560060 success
 - [x] Bagian 3 Background play + PiP — commit cfd130e, CI 51141153144 success
 - [x] Bagian 4 Fullscreen + glass shell + pengaturan — commit 1062f42, CI 51141645318 success
-- [ ] Bagian 5 Rilis v1.0.0 + in-app update
+- [x] Bagian 5 Rilis v1.0.0 + in-app update — commit 558a3aa, CI 51142160702 success, asset SVIP-v1.0.0.apk 1901791 byte
 
 ## Catatan jujur
 
