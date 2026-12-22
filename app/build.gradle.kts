@@ -15,8 +15,9 @@ android {
         applicationId = "com.arbdevai.svip"
         minSdk = 29
         targetSdk = 36
-        versionCode = 10102
-        versionName = "1.1.2"
+        buildConfigField("String", "UPDATE_ASSET_PREFIX", "\"SVIP-Lite-\"")
+        versionCode = 10103
+        versionName = "1.1.3"
     }
 
     lint {

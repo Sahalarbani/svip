@@ -142,3 +142,19 @@ Terakhir diperbarui: 2026-12-23, rilis v1.1.0, pending uji HP. User tes v1.0.0: 
   logo B, tanpa menu/UI tambahan). Pending uji HP: popup update
   muncul saat aplikasi dibuka setelah rilis berikutnya, unduh dan
   install berhasil, tidak ada popup berulang dalam satu sesi.
+
+## Keputusan dua versi (user 2026-12-23)
+
+- Versi Gecko = "SVIP" (utama, package com.arbdevai.svip.gecko),
+  versi WebView = "SVIP Lite" (package tetap com.arbdevai.svip).
+  User tidak keberatan ukuran Gecko (Brave di HP-nya 0,90 GB).
+- Alasan: WebView v1.1.2 background mati (Chromium men-suspend media
+  saat activity berhenti; log DevMCP 02:51:11 play panel media,
+  02:51:20 Chromium abandon audio focus + sesi dihapus), gambar
+  gepeng diduga viewport, buffering awal, audio web mobile rendah.
+- Updater terpisah tegas per asset: Lite hanya "SVIP-Lite-*",
+  Gecko hanya "SVIP-Gecko-*", versi diparse dari nama asset.
+  Catatan: updater Lite lama (<=1.1.2) mencari prefix "SVIP-" dan
+  memakai tag; asset Lite WAJIB ditaruh pertama di rilis gabungan
+  agar updater lama mengambil Lite, bukan Gecko.
+- Bagian 1: rename label Lite + updater asset terpisah, v1.1.3.

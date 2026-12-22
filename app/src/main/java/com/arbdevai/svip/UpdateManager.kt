@@ -54,29 +54,38 @@ object UpdateManager {
                 .removePrefix("v").removePrefix("V")
                 .takeWhile { it.isDigit() || it == '.' }
                 .trim('.')
-            if (tag.isBlank() || !isNewer(tag, BuildConfig.VERSION_NAME)) return null
             val assets = json.optJSONArray("assets") ?: return null
-            var fallback: UpdateInfo? = null
+            // Hanya asset versi ini (Lite/Gecko terpisah tegas):
+            // prefix dari BuildConfig, versi diparse dari nama asset,
+            // bukan tag rilis gabungan.
+            var best: UpdateInfo? = null
             for (i in 0 until assets.length()) {
                 val asset = assets.getJSONObject(i)
                 val name = asset.optString("name")
+                if (!name.startsWith(BuildConfig.UPDATE_ASSET_PREFIX, ignoreCase = true)) continue
                 if (!name.endsWith(".apk", ignoreCase = true)) continue
                 val url = asset.optString("browser_download_url")
                 if (url.isBlank()) continue
+                val assetVersion = name
+                    .removePrefix(BuildConfig.UPDATE_ASSET_PREFIX)
+                    .removeSuffix(".apk")
+                    .removePrefix("v").removePrefix("V")
+                    .takeWhile { it.isDigit() || it == '.' }
+                    .trim('.')
+                if (assetVersion.isBlank()) continue
+                if (!isNewer(assetVersion, BuildConfig.VERSION_NAME)) continue
+                if (best != null && !isNewer(assetVersion, best.versionName)) continue
                 val digest = asset.optString("digest")
                     .removePrefix("sha256:")
                     .ifBlank { null }
-                val info = UpdateInfo(
-                    versionName = tag,
+                best = UpdateInfo(
+                    versionName = assetVersion,
                     downloadUrl = url,
                     sizeBytes = asset.optLong("size", 0L),
                     sha256Digest = digest
                 )
-                // Utamakan asset resmi SVIP-*.apk; APK lain hanya cadangan.
-                if (name.startsWith("SVIP-", ignoreCase = true)) return info
-                if (fallback == null) fallback = info
             }
-            return fallback
+            return best
         }
     }
 
@@ -109,8 +118,8 @@ object UpdateManager {
         onProgress: (Int) -> Unit
     ): File? {
         cleanOldApks(context)
-        val partFile = File(updateDir(context), "SVIP-${info.versionName}.apk.part")
-        val apkFile = File(updateDir(context), "SVIP-${info.versionName}.apk")
+        val partFile = File(updateDir(context), "${BuildConfig.UPDATE_ASSET_PREFIX}v${info.versionName}.apk.part")
+        val apkFile = File(updateDir(context), "${BuildConfig.UPDATE_ASSET_PREFIX}v${info.versionName}.apk")
         val request = Request.Builder().url(info.downloadUrl).build()
         try {
             client.newCall(request).execute().use { response ->
