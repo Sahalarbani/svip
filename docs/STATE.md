@@ -103,3 +103,13 @@ Terakhir diperbarui: 2026-12-23, rilis v1.1.0, pending uji HP. User tes v1.0.0: 
   service tetap jalan. Tidak ada lagi jalur pause dari listener fokus.
 - Tile memory/GPU image_reader di log dicatat sebagai kemungkinan efek
   samping loop, belum terbukti penyebab terpisah.
+- Bagian 1 commit 0a279b9, CI 51149980805 success.
+- Audit jalur pause lain: PAUSE_SCRIPT hanya dari aksi eksplisit
+  ACTION_PAUSE/ACTION_STOP service dan toggle; bridge monitor tidak
+  memanggil pause. Spoof visibility tidak memanggil pause.
+- [x] Bagian 2: pruning adblock fail-safe. Hanya struktur player
+  response yang dikenal (playabilityStatus/streamingData/videoDetails/
+  playerResponse/contents/responseContext) yang dipangkas; struktur
+  asing dibiarkan utuh. Intersep fetch dihapus: merekonstruksi
+  Response dengan header asli (content-encoding/content-length) bisa
+  merusak player response. JSON.parse/Response.json/ytInitial tetap.

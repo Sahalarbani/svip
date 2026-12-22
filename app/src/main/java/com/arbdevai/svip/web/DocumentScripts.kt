@@ -68,8 +68,11 @@ object DocumentScripts {
      * dipakai uBlock Origin/Brave untuk YouTube.
      *
      * Jalur yang dicegat: JSON.parse, Response.prototype.json, setter
-     * ytInitialPlayerResponse/ytInitialData, dan fetch ke endpoint
-     * youtubei player/next. Semua dibungkus try/catch dan hanya menghapus
+     * ytInitialPlayerResponse/ytInitialData. Fetch SENGAJA tidak dicegat:
+     * merekonstruksi Response dengan header asli (content-encoding/
+     * content-length) bisa merusak player response. Pruning fail-safe:
+     * hanya struktur player response yang dikenal yang diubah; struktur
+     * asing dibiarkan utuh. Semua dibungkus try/catch dan hanya menghapus
      * kunci iklan; data video tidak disentuh. Jumlah field yang dipangkas
      * dilaporkan ke bridge untuk hitungan jujur di UI.
      */
@@ -120,12 +123,23 @@ object DocumentScripts {
               text.indexOf('playerAds') !== -1 ||
               text.indexOf('adSlots') !== -1);
           }
+          function isPlayerResponse(obj) {
+            return !!(obj && typeof obj === 'object' &&
+              (obj.playabilityStatus || obj.streamingData ||
+               obj.videoDetails || obj.playerResponse ||
+               obj.contents || obj.responseContext));
+          }
+          function prunePlayer(obj) {
+            // Fail-safe: struktur tidak dikenal tidak diubah sama sekali.
+            if (!isPlayerResponse(obj)) return obj;
+            return prune(obj, 0);
+          }
           var origParse = JSON.parse;
           JSON.parse = function(text, reviver) {
             var result = origParse.call(JSON, text, reviver);
             try {
               if (typeof text === 'string' && looksLikePlayerData(text)) {
-                prune(result, 0);
+                prunePlayer(result);
               }
             } catch (e) {}
             return result;
@@ -134,7 +148,7 @@ object DocumentScripts {
             var origJson = Response.prototype.json;
             Response.prototype.json = function() {
               return origJson.call(this).then(function(data) {
-                try { prune(data, 0); } catch (e) {}
+                try { prunePlayer(data); } catch (e) {}
                 return data;
               });
             };
@@ -147,45 +161,13 @@ object DocumentScripts {
                 enumerable: true,
                 get: function() { return value; },
                 set: function(v) {
-                  try { prune(v, 0); } catch (e) {}
+                  try { prunePlayer(v); } catch (e) {}
                   value = v;
                 }
               });
-              if (value) prune(value, 0);
+              if (value) prunePlayer(value);
             } catch (e) {}
           });
-          if (window.fetch) {
-            var origFetch = window.fetch;
-            window.fetch = function(input, init) {
-              var url = '';
-              try {
-                url = typeof input === 'string' ? input :
-                  (input && input.url) || '';
-              } catch (e) {}
-              var promise = origFetch.call(window, input, init);
-              if (url.indexOf('/youtubei/v1/player') === -1 &&
-                  url.indexOf('/youtubei/v1/next') === -1) {
-                return promise;
-              }
-              return promise.then(function(response) {
-                try {
-                  var clone = response.clone();
-                  return clone.text().then(function(text) {
-                    if (!looksLikePlayerData(text)) return response;
-                    var data = origParse.call(JSON, text);
-                    prune(data, 0);
-                    return new Response(JSON.stringify(data), {
-                      status: response.status,
-                      statusText: response.statusText,
-                      headers: response.headers
-                    });
-                  }).catch(function() { return response; });
-                } catch (e) {
-                  return response;
-                }
-              });
-            };
-          }
         })();
     """.trimIndent()
 
