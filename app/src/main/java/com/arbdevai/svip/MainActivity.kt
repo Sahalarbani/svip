@@ -376,28 +376,41 @@ class MainActivity : ComponentActivity() {
         if (!showGlassBar) {
             Box(
                 modifier = modifier
-                    .padding(bottom = 76.dp)
-                    .background(Color(0xB3121212), RoundedCornerShape(99.dp))
-                    .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(99.dp))
+                    .padding(bottom = 68.dp)
+                    .background(Color(0xE6121212), RoundedCornerShape(99.dp))
+                    .border(1.dp, Color(0x59FFFFFF), RoundedCornerShape(99.dp))
                     .clickable { showGlassBar = true }
                     .padding(horizontal = 14.dp, vertical = 6.dp)
             ) {
-                Text("SVIP", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    "SVIP",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelMedium
+                )
             }
             return
         }
         Row(
             modifier = modifier
-                .padding(bottom = 76.dp)
-                .background(Color(0xCC121212), RoundedCornerShape(99.dp))
-                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(99.dp))
+                .padding(bottom = 68.dp)
+                .background(Color(0xE6121212), RoundedCornerShape(99.dp))
+                .border(1.dp, Color(0x59FFFFFF), RoundedCornerShape(99.dp))
                 .padding(horizontal = 6.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = { enterPip() }) { Text("PiP") }
-            TextButton(onClick = { togglePlayback() }) { Text("Putar/Jeda") }
-            TextButton(onClick = { webView?.reload() }) { Text("Muat ulang") }
-            TextButton(onClick = { showSettings = true }) { Text("Pengaturan") }
+            // Teks putih tegas; v1.0.0 merah karena warna primary tema.
+            TextButton(onClick = { enterPip() }) {
+                Text("PiP", color = Color.White)
+            }
+            TextButton(onClick = { togglePlayback() }) {
+                Text("Putar/Jeda", color = Color.White)
+            }
+            TextButton(onClick = { webView?.reload() }) {
+                Text("Muat ulang", color = Color.White)
+            }
+            TextButton(onClick = { showSettings = true }) {
+                Text("Pengaturan", color = Color.White)
+            }
         }
     }
 

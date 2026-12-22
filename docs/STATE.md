@@ -39,7 +39,9 @@ Terakhir diperbarui: 2026-12-23, perbaikan v1.1.0 berjalan. User tes v1.0.0: log
   (AndroidX WebKit 1.18.0), WebView tidak di-pause, audio focus,
   WakeLock parsial + MediaSession di service, service tidak berhenti
   saat pause.
-- [ ] Bagian 2 Adblock kuat: pangkas adPlacements/playerAds/adSlots
+- [x] Bagian 2 Adblock kuat (commit acb1257, CI 51145934899 success): pangkas adPlacements/playerAds/adSlots
   dari JSON player sejak document start + hitungan blokir jujur.
-- [ ] Bagian 3 Pill putih tegas + rilis v1.1.0 (desain logo/UI final
-  pending pilihan user, tidak diubah di rilis ini).
+- [ ] Bagian 3 Logo B pilihan user (S+play putih di atas merah jenuh
+  squircle, tanpa gradasi) + pill putih tegas.
+- [ ] Bagian 4 Rilis v1.1.0. UI final menunggu mockup disetujui user;
+  rilis ini hanya merapikan pill minimal.
