@@ -1,11 +1,11 @@
 # STATE SVIP
 
-Terakhir diperbarui: 2026-12-23, Bagian 2 (adblock).
+Terakhir diperbarui: 2026-12-23, Bagian 3 (background + PiP).
 
 ## Status bagian
 
 - [x] Bagian 1 Fondasi — commit b9ed3d8, CI 51139710440 success
-- [ ] Bagian 2 Adblock
+- [x] Bagian 2 Adblock — commit 8e9e3f8, CI 51140560060 success
 - [ ] Bagian 3 Background play + PiP
 - [ ] Bagian 4 Fullscreen + glass shell + pengaturan
 - [ ] Bagian 5 Rilis v1.0.0 + in-app update

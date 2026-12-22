@@ -1,12 +1,23 @@
 package com.arbdevai.svip
 
 import android.annotation.SuppressLint
+import android.Manifest
+import android.app.PictureInPictureParams
+import android.app.RemoteAction
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
+import android.os.Build
+import android.util.Rational
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Bundle
 import android.os.Message
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceResponse
@@ -46,6 +57,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import com.arbdevai.svip.ui.SvipTheme
 import com.arbdevai.svip.web.AdBlock
+import com.arbdevai.svip.web.PlaybackMonitor
 import java.io.ByteArrayInputStream
 import java.net.URLDecoder
 
@@ -59,11 +71,41 @@ class MainActivity : ComponentActivity() {
     private var errorMessage by mutableStateOf<String?>(null)
     private var popupWebView by mutableStateOf<WebView?>(null)
     var adblockEnabled: Boolean = true
+    var backgroundEnabled: Boolean = true
+    var pipEnabled: Boolean = true
+    private var isPlaying: Boolean = false
+    private var currentTitle: String = ""
+
+    private val playbackReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                PlaybackService.ACTION_TOGGLE -> togglePlayback()
+                PlaybackService.ACTION_STOP -> {
+                    webView?.evaluateJavascript(PlaybackMonitor.PAUSE_SCRIPT, null)
+                    PlaybackService.stop(this@MainActivity)
+                }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         restoredState = savedInstanceState?.getBundle(KEY_WEBVIEW_STATE)
         initialUrl = intent?.data?.toString() ?: HOME_URL
+        val filter = IntentFilter().apply {
+            addAction(PlaybackService.ACTION_TOGGLE)
+            addAction(PlaybackService.ACTION_STOP)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(playbackReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 10)
+            }
+        } else {
+            registerReceiver(playbackReceiver, filter)
+        }
         setContent {
             SvipTheme {
                 Surface(
@@ -95,6 +137,12 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        try {
+            unregisterReceiver(playbackReceiver)
+        } catch (e: Exception) {
+            // Receiver sudah terlepas.
+        }
+        PlaybackService.stop(this)
         popupWebView?.destroy()
         popupWebView = null
         webView?.destroy()
@@ -176,6 +224,7 @@ class MainActivity : ComponentActivity() {
     private fun createMainWebView(context: android.content.Context): WebView {
         val view = WebView(context)
         configureWebView(view)
+        view.addJavascriptInterface(PlaybackBridge(), "SvipBridge")
         view.webViewClient = SvipWebViewClient()
         view.webChromeClient = SvipChromeClient()
         webView = view
@@ -250,8 +299,11 @@ class MainActivity : ComponentActivity() {
 
         override fun onPageFinished(view: WebView, url: String?) {
             CookieManager.getInstance().flush()
-            if (adblockEnabled && url != null && isInternalHost(Uri.parse(url).host)) {
-                view.evaluateJavascript(AdBlock.COSMETIC_SCRIPT, null)
+            if (url != null && isInternalHost(Uri.parse(url).host)) {
+                if (adblockEnabled) {
+                    view.evaluateJavascript(AdBlock.COSMETIC_SCRIPT, null)
+                }
+                view.evaluateJavascript(PlaybackMonitor.SCRIPT, null)
             }
         }
 
@@ -368,6 +420,64 @@ class MainActivity : ComponentActivity() {
 
         override fun onCloseWindow(window: WebView) {
             closePopup()
+        }
+    }
+
+    inner class PlaybackBridge {
+        @JavascriptInterface
+        fun onPlaybackState(playing: Boolean, title: String) {
+            runOnUiThread {
+                // Bridge hanya dipercaya dari halaman YouTube/Google.
+                val host = webView?.url?.let { Uri.parse(it).host }
+                if (!isInternalHost(host)) return@runOnUiThread
+                isPlaying = playing
+                currentTitle = title.removeSuffix(" - YouTube").trim()
+                if (backgroundEnabled && playing) {
+                    PlaybackService.start(this@MainActivity, true, currentTitle)
+                } else if (!playing) {
+                    PlaybackService.stop(this@MainActivity)
+                }
+            }
+        }
+    }
+
+    fun togglePlayback() {
+        webView?.evaluateJavascript(PlaybackMonitor.TOGGLE_SCRIPT, null)
+    }
+
+    fun enterPip() {
+        if (!pipEnabled) return
+        val toggle = android.app.PendingIntent.getBroadcast(
+            this,
+            3,
+            Intent(PlaybackService.ACTION_TOGGLE).setPackage(packageName),
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or
+                android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        val action = RemoteAction(
+            Icon.createWithResource(
+                this,
+                if (isPlaying) {
+                    android.R.drawable.ic_media_pause
+                } else {
+                    android.R.drawable.ic_media_play
+                }
+            ),
+            if (isPlaying) "Jeda" else "Putar",
+            if (isPlaying) "Jeda" else "Putar",
+            toggle
+        )
+        val params = PictureInPictureParams.Builder()
+            .setAspectRatio(Rational(16, 9))
+            .setActions(listOf(action))
+            .build()
+        enterPictureInPictureMode(params)
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (isPlaying && pipEnabled && !isInPictureInPictureMode) {
+            enterPip()
         }
     }
 
