@@ -43,9 +43,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,14 +52,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -70,7 +66,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import com.arbdevai.svip.ui.SvipTheme
@@ -95,9 +90,6 @@ class MainActivity : ComponentActivity() {
     var adblockEnabled: Boolean = true
     var backgroundEnabled: Boolean = true
     var pipEnabled: Boolean = true
-    private var showGlassBar by mutableStateOf(false)
-    private var showSettings by mutableStateOf(false)
-    private var inPipMode by mutableStateOf(false)
     private var updateStatus by mutableStateOf<String?>(null)
     private var updateProgress by mutableIntStateOf(-1)
     private var availableUpdate by mutableStateOf<UpdateInfo?>(null)
@@ -125,9 +117,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         settings = SettingsStore(this)
-        adblockEnabled = settings.adblockEnabled
-        backgroundEnabled = settings.backgroundEnabled
-        pipEnabled = settings.pipEnabled
+        // Keputusan user: tanpa menu/pengaturan. Adblock, background
+        // play, dan PiP otomatis selalu nyala.
+        adblockEnabled = true
+        backgroundEnabled = true
+        pipEnabled = true
         restoredState = savedInstanceState?.getBundle(KEY_WEBVIEW_STATE)
         initialUrl = intent?.data?.toString() ?: HOME_URL
         val filter = IntentFilter().apply {
@@ -159,7 +153,7 @@ class MainActivity : ComponentActivity() {
 
     private fun maybeAutoCheckUpdate() {
         val now = System.currentTimeMillis()
-        if (now - settings.lastUpdateCheckMs < 24L * 60L * 60L * 1000L) return
+        if (now - settings.lastUpdateCheckMs < 6L * 60L * 60L * 1000L) return
         settings.lastUpdateCheckMs = now
         Thread {
             val info = try {
@@ -170,27 +164,6 @@ class MainActivity : ComponentActivity() {
             if (info != null) {
                 runOnUiThread {
                     availableUpdate = info
-                    updateStatus = "Update tersedia: versi " + info.versionName
-                }
-            }
-        }.start()
-    }
-
-    private fun checkUpdateManually() {
-        updateStatus = "Memeriksa update..."
-        settings.lastUpdateCheckMs = System.currentTimeMillis()
-        Thread {
-            val info = try {
-                UpdateManager.checkLatest()
-            } catch (e: Exception) {
-                null
-            }
-            runOnUiThread {
-                availableUpdate = info
-                updateStatus = if (info != null) {
-                    "Update tersedia: versi " + info.versionName
-                } else {
-                    "Sudah versi terbaru (" + BuildConfig.VERSION_NAME + ")"
                 }
             }
         }.start()
@@ -334,9 +307,6 @@ class MainActivity : ComponentActivity() {
                     trackColor = Color.Transparent
                 )
             }
-            if (!inPipMode) {
-                GlassControlBar(modifier = Modifier.align(Alignment.BottomCenter))
-            }
             errorMessage?.let { message ->
                 ErrorPanel(
                     message = message,
@@ -348,9 +318,7 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
-        if (showSettings) {
-            SettingsDialog()
-        }
+        UpdateDialog()
         popupWebView?.let { popup ->
             Dialog(onDismissRequest = { closePopup() }) {
                 Surface(shape = RoundedCornerShape(16.dp)) {
@@ -365,112 +333,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Satu-satunya UI milik SVIP selain error: popup update, hanya muncul
+     * bila versi baru tersedia. Layar selebihnya YouTube murni penuh.
+     */
     @Composable
-    private fun GlassControlBar(modifier: Modifier) {
-        LaunchedEffect(showGlassBar) {
-            if (showGlassBar) {
-                delay(5000)
-                showGlassBar = false
-            }
-        }
-        if (!showGlassBar) {
-            Box(
-                modifier = modifier
-                    .padding(bottom = 68.dp)
-                    .background(Color(0xE6121212), RoundedCornerShape(99.dp))
-                    .border(1.dp, Color(0x59FFFFFF), RoundedCornerShape(99.dp))
-                    .clickable { showGlassBar = true }
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
-            ) {
-                Text(
-                    "SVIP",
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelMedium
-                )
-            }
-            return
-        }
-        Row(
-            modifier = modifier
-                .padding(bottom = 68.dp)
-                .background(Color(0xE6121212), RoundedCornerShape(99.dp))
-                .border(1.dp, Color(0x59FFFFFF), RoundedCornerShape(99.dp))
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Teks putih tegas; v1.0.0 merah karena warna primary tema.
-            TextButton(onClick = { enterPip() }) {
-                Text("PiP", color = Color.White)
-            }
-            TextButton(onClick = { togglePlayback() }) {
-                Text("Putar/Jeda", color = Color.White)
-            }
-            TextButton(onClick = { webView?.reload() }) {
-                Text("Muat ulang", color = Color.White)
-            }
-            TextButton(onClick = { showSettings = true }) {
-                Text("Pengaturan", color = Color.White)
-            }
-        }
-    }
-
-    @Composable
-    private fun SettingsDialog() {
-        var adblock by mutableStateOf(adblockEnabled)
-        var background by mutableStateOf(backgroundEnabled)
-        var pip by mutableStateOf(pipEnabled)
+    private fun UpdateDialog() {
+        val info = availableUpdate ?: return
         AlertDialog(
-            onDismissRequest = { showSettings = false },
-            title = { Text("Pengaturan SVIP") },
+            onDismissRequest = {
+                if (updateProgress < 0) availableUpdate = null
+            },
+            title = { Text("Update SVIP tersedia") },
             text = {
                 Column {
-                    SettingRow("Blokir iklan", adblock) { value ->
-                        adblock = value
-                        adblockEnabled = value
-                        settings.adblockEnabled = value
-                        webView?.evaluateJavascript(
-                            "try{localStorage.setItem('svip_adblock','" +
-                                (if (value) "1" else "0") + "')}catch(e){}",
-                            null
-                        )
-                        webView?.reload()
-                    }
                     Text(
-                        "Iklan diblokir sesi ini: " +
-                            (adsPrunedCount + AdBlock.blockedRequestCount),
-                        style = MaterialTheme.typography.bodySmall
+                        "Versi " + info.versionName + " sudah tersedia. " +
+                            "Pasang sekarang?"
                     )
-                    SettingRow("Putar di latar belakang", background) { value ->
-                        background = value
-                        backgroundEnabled = value
-                        settings.backgroundEnabled = value
-                        webView?.evaluateJavascript(
-                            "try{localStorage.setItem('svip_background','" +
-                                (if (value) "1" else "0") + "')}catch(e){}",
-                            null
-                        )
-                        if (!value) PlaybackService.stop(this@MainActivity)
-                    }
-                    SettingRow("Picture-in-Picture", pip) { value ->
-                        pip = value
-                        pipEnabled = value
-                        settings.pipEnabled = value
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Button(onClick = { checkUpdateManually() }) {
-                            Text("Cek update")
-                        }
-                        val info = availableUpdate
-                        if (info != null && updateProgress < 0) {
-                            Spacer(Modifier.padding(horizontal = 4.dp))
-                            Button(onClick = { downloadAndInstall(info) }) {
-                                Text("Pasang " + info.versionName)
-                            }
-                        }
-                    }
                     if (updateProgress >= 0) {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(12.dp))
                         LinearProgressIndicator(
                             progress = { updateProgress / 100f },
                             modifier = Modifier.fillMaxWidth()
@@ -484,35 +366,23 @@ class MainActivity : ComponentActivity() {
                         Spacer(Modifier.height(8.dp))
                         Text(status, style = MaterialTheme.typography.bodySmall)
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        "SVIP versi " + BuildConfig.VERSION_NAME,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text(
-                        "YouTube web di WebView sistem, tanpa iklan, " +
-                            "background play, dan PiP.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showSettings = false }) { Text("Tutup") }
+                if (updateProgress < 0) {
+                    Button(onClick = { downloadAndInstall(info) }) {
+                        Text("Update")
+                    }
+                }
+            },
+            dismissButton = {
+                if (updateProgress < 0) {
+                    TextButton(onClick = { availableUpdate = null }) {
+                        Text("Nanti")
+                    }
+                }
             }
         )
-    }
-
-    @Composable
-    private fun SettingRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(label, modifier = Modifier.weight(1f))
-            Switch(checked = checked, onCheckedChange = onChange)
-        }
     }
 
     @Composable
@@ -820,7 +690,6 @@ class MainActivity : ComponentActivity() {
         newConfig: Configuration
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        inPipMode = isInPictureInPictureMode
         if (isInPictureInPictureMode) {
             // Masuk PiP membuat Activity pause; tanpa ini audio PiP mati.
             webView?.onResume()

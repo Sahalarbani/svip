@@ -41,7 +41,37 @@ Terakhir diperbarui: 2026-12-23, perbaikan v1.1.0 berjalan. User tes v1.0.0: log
   saat pause.
 - [x] Bagian 2 Adblock kuat (commit acb1257, CI 51145934899 success): pangkas adPlacements/playerAds/adSlots
   dari JSON player sejak document start + hitungan blokir jujur.
-- [ ] Bagian 3 Logo B pilihan user (S+play putih di atas merah jenuh
+- [x] Bagian 3 Logo B (commit 92f3528, CI 51146610509 success): pilihan user (S+play putih di atas merah jenuh
   squircle, tanpa gradasi) + pill putih tegas.
-- [ ] Bagian 4 Rilis v1.1.0. UI final menunggu mockup disetujui user;
-  rilis ini hanya merapikan pill minimal.
+- [ ] Bagian 4 Tanpa menu/pill/pengaturan, update popup saja.
+- [ ] Bagian 5 MediaSession terdeteksi sistem + izin di awal.
+- [ ] Bagian 6 Rilis v1.1.0.
+
+## Koreksi desain user (2026-12-23)
+
+- TANPA menu/navbar/halaman pengaturan/pill sama sekali. Layar penuh
+  YouTube murni. Logo B tetap.
+- Adblock dan background play selalu nyala, tanpa saklar.
+- PiP: tombol/menu dihapus. PiP otomatis saat keluar aplikasi
+  dipertahankan dengan mekanisme bersuara Bagian 1; bila uji HP
+  menunjukkan mengganggu/masih bisu, matikan sekalian dan fokus
+  background play.
+- In-app update: cek diam-diam tiap aplikasi dibuka (throttle 6 jam),
+  popup Update/Nanti hanya bila ada versi baru.
+- Hitungan iklan diblokir tetap dihitung internal, tidak ditampilkan
+  karena tidak ada UI pengaturan.
+
+## Evaluasi adblock-rust (usulan user "rustblok")
+
+- adblock-rust (Brave) kuat untuk filter list network/cosmetic
+  (EasyList/uBlock) dan cepat.
+- Tetapi iklan YouTube terutama datang dari player response domain
+  yang sama (adPlacements/playerAds), bukan request host terpisah,
+  sehingga filter list saja tidak menyelesaikannya; script pruning
+  tetap wajib.
+- Integrasi Rust/JNI (cargo-ndk, .so per ABI) menambah ukuran APK dan
+  kompleksitas build/maintenance.
+- Keputusan v1.1.0: pruning + filter host/path + kosmetik yang ada
+  dulu sampai terbukti di HP. adblock-rust tahap berikutnya bila
+  filter list memang dibutuhkan. Tidak diklaim menyelesaikan iklan
+  YouTube sendirian.

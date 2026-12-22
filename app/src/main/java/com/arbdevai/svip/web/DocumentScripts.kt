@@ -13,19 +13,13 @@ object DocumentScripts {
 
     /**
      * Membuat halaman selalu merasa terlihat, selama fitur background
-     * aktif (localStorage svip_background != "0"). Teknik yang sama dipakai
+     * selalu aktif (tanpa saklar, keputusan user). Teknik yang sama dipakai
      * ekstensi background-play YouTube: override document.hidden /
      * visibilityState dan cegat event visibilitychange di fase capture
      * sebelum listener halaman menerimanya.
      */
     val VISIBILITY_SCRIPT: String = """
         (function() {
-          try {
-            if (window.localStorage &&
-                window.localStorage.getItem('svip_background') === '0') {
-              return;
-            }
-          } catch (e) {}
           if (window.__svipVisibility) return;
           window.__svipVisibility = true;
           try {
@@ -78,16 +72,9 @@ object DocumentScripts {
      * youtubei player/next. Semua dibungkus try/catch dan hanya menghapus
      * kunci iklan; data video tidak disentuh. Jumlah field yang dipangkas
      * dilaporkan ke bridge untuk hitungan jujur di UI.
-     * Nonaktif bila localStorage svip_adblock == "0".
      */
     val AD_PRUNE_SCRIPT: String = """
         (function() {
-          try {
-            if (window.localStorage &&
-                window.localStorage.getItem('svip_adblock') === '0') {
-              return;
-            }
-          } catch (e) {}
           if (window.__svipAdPrune) return;
           window.__svipAdPrune = true;
           var AD_KEYS = {
