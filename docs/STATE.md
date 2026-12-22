@@ -43,7 +43,7 @@ Terakhir diperbarui: 2026-12-23, perbaikan v1.1.0 berjalan. User tes v1.0.0: log
   dari JSON player sejak document start + hitungan blokir jujur.
 - [x] Bagian 3 Logo B (commit 92f3528, CI 51146610509 success): pilihan user (S+play putih di atas merah jenuh
   squircle, tanpa gradasi) + pill putih tegas.
-- [ ] Bagian 4 Tanpa menu/pill/pengaturan, update popup saja.
+- [x] Bagian 4 Tanpa menu/pill/pengaturan, update popup saja (commit 78eb166, CI 51147253279 success).
 - [ ] Bagian 5 MediaSession terdeteksi sistem + izin di awal.
 - [ ] Bagian 6 Rilis v1.1.0.
 

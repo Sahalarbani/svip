@@ -18,6 +18,18 @@ class SettingsStore(context: Context) {
         get() = prefs.getBoolean(KEY_PIP, true)
         set(value) = prefs.edit().putBoolean(KEY_PIP, value).apply()
 
+    var askedNotificationPermission: Boolean
+        get() = prefs.getBoolean(KEY_ASKED_NOTIFICATION, false)
+        set(value) = prefs.edit().putBoolean(KEY_ASKED_NOTIFICATION, value).apply()
+
+    var askedInstallPermission: Boolean
+        get() = prefs.getBoolean(KEY_ASKED_INSTALL, false)
+        set(value) = prefs.edit().putBoolean(KEY_ASKED_INSTALL, value).apply()
+
+    var askedBatteryPermission: Boolean
+        get() = prefs.getBoolean(KEY_ASKED_BATTERY, false)
+        set(value) = prefs.edit().putBoolean(KEY_ASKED_BATTERY, value).apply()
+
     var lastUpdateCheckMs: Long
         get() = prefs.getLong(KEY_LAST_UPDATE_CHECK, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_UPDATE_CHECK, value).apply()
@@ -27,5 +39,8 @@ class SettingsStore(context: Context) {
         private const val KEY_BACKGROUND = "background"
         private const val KEY_PIP = "pip"
         private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
+        private const val KEY_ASKED_NOTIFICATION = "asked_notification"
+        private const val KEY_ASKED_INSTALL = "asked_install"
+        private const val KEY_ASKED_BATTERY = "asked_battery"
     }
 }

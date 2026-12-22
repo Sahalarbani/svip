@@ -21,6 +21,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 import android.os.Build
 import android.util.Rational
 import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
 import android.net.http.SslError
 import android.os.Bundle
 import android.media.AudioAttributes
@@ -100,11 +102,29 @@ class MainActivity : ComponentActivity() {
     private var audioFocusRequest: AudioFocusRequest? = null
     private var hasAudioFocus: Boolean = false
     private var adsPrunedCount by mutableIntStateOf(0)
+    // Langkah izin awal: 0 notifikasi, 1 install update, 2 baterai, 3 selesai.
+    private var permissionStep by mutableIntStateOf(3)
 
     private val playbackReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 PlaybackService.ACTION_TOGGLE -> togglePlayback()
+                PlaybackService.ACTION_PLAY ->
+                    webView?.evaluateJavascript(PlaybackMonitor.PLAY_SCRIPT, null)
+                PlaybackService.ACTION_PAUSE ->
+                    webView?.evaluateJavascript(PlaybackMonitor.PAUSE_SCRIPT, null)
+                PlaybackService.ACTION_NEXT ->
+                    webView?.evaluateJavascript(PlaybackMonitor.NEXT_SCRIPT, null)
+                PlaybackService.ACTION_PREV ->
+                    webView?.evaluateJavascript(PlaybackMonitor.PREV_SCRIPT, null)
+                PlaybackService.ACTION_SEEK -> {
+                    val pos = intent.getLongExtra(
+                        PlaybackService.EXTRA_POSITION_MS, 0L
+                    )
+                    webView?.evaluateJavascript(
+                        PlaybackMonitor.seekScript(pos), null
+                    )
+                }
                 PlaybackService.ACTION_STOP -> {
                     webView?.evaluateJavascript(PlaybackMonitor.PAUSE_SCRIPT, null)
                     abandonAudioFocus()
@@ -126,18 +146,19 @@ class MainActivity : ComponentActivity() {
         initialUrl = intent?.data?.toString() ?: HOME_URL
         val filter = IntentFilter().apply {
             addAction(PlaybackService.ACTION_TOGGLE)
+            addAction(PlaybackService.ACTION_PLAY)
+            addAction(PlaybackService.ACTION_PAUSE)
+            addAction(PlaybackService.ACTION_NEXT)
+            addAction(PlaybackService.ACTION_PREV)
+            addAction(PlaybackService.ACTION_SEEK)
             addAction(PlaybackService.ACTION_STOP)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(playbackReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-                PackageManager.PERMISSION_GRANTED
-            ) {
-                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 10)
-            }
         } else {
             registerReceiver(playbackReceiver, filter)
         }
+        permissionStep = nextPermissionStep()
         setContent {
             SvipTheme {
                 Surface(
@@ -215,6 +236,117 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         webView?.onResume()
+        // Setelah kembali dari layar izin sistem, lanjut langkah berikutnya.
+        if (::settings.isInitialized) {
+            permissionStep = nextPermissionStep()
+        }
+    }
+
+    /**
+     * Izin diminta berurutan hanya sekali di awal, bahasa awam, tombol
+     * Izinkan/Nanti. Sudah ditolak tidak ditanya lagi tiap buka.
+     */
+    private fun nextPermissionStep(): Int {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED &&
+            !settings.askedNotificationPermission
+        ) {
+            return 0
+        }
+        if (!packageManager.canRequestPackageInstalls() &&
+            !settings.askedInstallPermission
+        ) {
+            return 1
+        }
+        val power = getSystemService(PowerManager::class.java)
+        if (power != null &&
+            !power.isIgnoringBatteryOptimizations(packageName) &&
+            !settings.askedBatteryPermission
+        ) {
+            return 2
+        }
+        return 3
+    }
+
+    @Composable
+    private fun PermissionDialog() {
+        val step = permissionStep
+        if (step >= 3) return
+        val title: String
+        val body: String
+        when (step) {
+            0 -> {
+                title = "Izinkan notifikasi?"
+                body = "Agar tombol putar/jeda muncul saat musik diputar " +
+                    "di latar belakang, SVIP butuh izin notifikasi."
+            }
+            1 -> {
+                title = "Izinkan pasang update?"
+                body = "Agar SVIP bisa memasang update-nya sendiri tanpa " +
+                    "kamu unduh manual, izinkan pemasangan aplikasi " +
+                    "untuk SVIP."
+            }
+            else -> {
+                title = "Izinkan jalan di latar?"
+                body = "Agar musik tidak dimatikan sistem saat layar mati, " +
+                    "SVIP perlu pengecualian optimasi baterai."
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { skipPermissionStep(step) },
+            title = { Text(title) },
+            text = { Text(body) },
+            confirmButton = {
+                Button(onClick = { grantPermissionStep(step) }) {
+                    Text("Izinkan")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { skipPermissionStep(step) }) {
+                    Text("Nanti")
+                }
+            }
+        )
+    }
+
+    private fun markPermissionAsked(step: Int) {
+        when (step) {
+            0 -> settings.askedNotificationPermission = true
+            1 -> settings.askedInstallPermission = true
+            else -> settings.askedBatteryPermission = true
+        }
+    }
+
+    private fun skipPermissionStep(step: Int) {
+        markPermissionAsked(step)
+        permissionStep = nextPermissionStep()
+    }
+
+    private fun grantPermissionStep(step: Int) {
+        markPermissionAsked(step)
+        try {
+            when (step) {
+                0 -> requestPermissions(
+                    arrayOf(Manifest.permission.POST_NOTIFICATIONS), 10
+                )
+                1 -> startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + packageName)
+                    )
+                )
+                else -> startActivity(
+                    Intent(
+                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:" + packageName)
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            // Layar izin tidak tersedia di ROM ini; lanjut saja.
+        }
+        permissionStep = nextPermissionStep()
     }
 
     /**
@@ -319,6 +451,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         UpdateDialog()
+        PermissionDialog()
         popupWebView?.let { popup ->
             Dialog(onDismissRequest = { closePopup() }) {
                 Surface(shape = RoundedCornerShape(16.dp)) {
@@ -699,7 +832,15 @@ class MainActivity : ComponentActivity() {
 
     inner class PlaybackBridge {
         @JavascriptInterface
-        fun onPlaybackState(playing: Boolean, hasVideo: Boolean, title: String) {
+        fun onPlaybackState(
+            playing: Boolean,
+            hasVideo: Boolean,
+            title: String,
+            channel: String,
+            artwork: String,
+            positionMs: Long,
+            durationMs: Long
+        ) {
             runOnUiThread {
                 // Bridge hanya dipercaya dari halaman YouTube/Google.
                 val host = webView?.url?.let { Uri.parse(it).host }
@@ -712,7 +853,11 @@ class MainActivity : ComponentActivity() {
                 if (backgroundEnabled && hasVideo) {
                     // Pause tidak menghentikan service: notifikasi berubah
                     // jadi dijeda dan user bisa melanjutkan dari latar.
-                    PlaybackService.start(this@MainActivity, playing, currentTitle)
+                    PlaybackService.start(
+                        this@MainActivity, playing, currentTitle,
+                        channel.trim(), artwork.trim(),
+                        positionMs, durationMs
+                    )
                 } else if (!hasVideo) {
                     abandonAudioFocus()
                     PlaybackService.stop(this@MainActivity)
