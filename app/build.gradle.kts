@@ -49,33 +49,6 @@ android {
             )
         }
     }
-    // Source Gecko dipakai bersama flavor gecko64/gecko32; bedanya
-    // hanya artifact GeckoView per ABI, bukan fat APK dua ABI.
-    sourceSets {
-        getByName("gecko64") {
-            java.setSrcDirs(
-                listOf("src/gecko64/java", "src/gecko/java")
-            )
-            res.setSrcDirs(
-                listOf("src/gecko64/res", "src/gecko/res")
-            )
-            assets.setSrcDirs(
-                listOf("src/gecko64/assets", "src/gecko/assets")
-            )
-        }
-        getByName("gecko32") {
-            java.setSrcDirs(
-                listOf("src/gecko32/java", "src/gecko/java")
-            )
-            res.setSrcDirs(
-                listOf("src/gecko32/res", "src/gecko/res")
-            )
-            assets.setSrcDirs(
-                listOf("src/gecko32/assets", "src/gecko/assets")
-            )
-        }
-    }
-
     lint {
         abortOnError = false
     }
