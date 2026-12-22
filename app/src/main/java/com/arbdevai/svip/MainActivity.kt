@@ -92,6 +92,9 @@ class MainActivity : ComponentActivity() {
     private var showGlassBar by mutableStateOf(false)
     private var showSettings by mutableStateOf(false)
     private var inPipMode by mutableStateOf(false)
+    private var updateStatus by mutableStateOf<String?>(null)
+    private var updateProgress by mutableIntStateOf(-1)
+    private var availableUpdate by mutableStateOf<UpdateInfo?>(null)
     private var fullscreenView: View? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private var isPlaying: Boolean = false
@@ -141,6 +144,65 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        maybeAutoCheckUpdate()
+    }
+
+    private fun maybeAutoCheckUpdate() {
+        val now = System.currentTimeMillis()
+        if (now - settings.lastUpdateCheckMs < 24L * 60L * 60L * 1000L) return
+        settings.lastUpdateCheckMs = now
+        Thread {
+            val info = try {
+                UpdateManager.checkLatest()
+            } catch (e: Exception) {
+                null
+            }
+            if (info != null) {
+                runOnUiThread {
+                    availableUpdate = info
+                    updateStatus = "Update tersedia: versi " + info.versionName
+                }
+            }
+        }.start()
+    }
+
+    private fun checkUpdateManually() {
+        updateStatus = "Memeriksa update..."
+        settings.lastUpdateCheckMs = System.currentTimeMillis()
+        Thread {
+            val info = try {
+                UpdateManager.checkLatest()
+            } catch (e: Exception) {
+                null
+            }
+            runOnUiThread {
+                availableUpdate = info
+                updateStatus = if (info != null) {
+                    "Update tersedia: versi " + info.versionName
+                } else {
+                    "Sudah versi terbaru (" + BuildConfig.VERSION_NAME + ")"
+                }
+            }
+        }.start()
+    }
+
+    private fun downloadAndInstall(info: UpdateInfo) {
+        updateProgress = 0
+        updateStatus = "Mengunduh versi " + info.versionName + "..."
+        Thread {
+            val file = UpdateManager.download(this, info) { progress ->
+                runOnUiThread { updateProgress = progress }
+            }
+            runOnUiThread {
+                updateProgress = -1
+                if (file != null) {
+                    updateStatus = "Unduhan terverifikasi, membuka installer..."
+                    UpdateManager.install(this, file)
+                } else {
+                    updateStatus = "Unduhan gagal atau tidak terverifikasi. Coba lagi."
+                }
+            }
+        }.start()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -296,6 +358,34 @@ class MainActivity : ComponentActivity() {
                         pip = value
                         pipEnabled = value
                         settings.pipEnabled = value
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Button(onClick = { checkUpdateManually() }) {
+                            Text("Cek update")
+                        }
+                        val info = availableUpdate
+                        if (info != null && updateProgress < 0) {
+                            Spacer(Modifier.padding(horizontal = 4.dp))
+                            Button(onClick = { downloadAndInstall(info) }) {
+                                Text("Pasang " + info.versionName)
+                            }
+                        }
+                    }
+                    if (updateProgress >= 0) {
+                        Spacer(Modifier.height(8.dp))
+                        LinearProgressIndicator(
+                            progress = { updateProgress / 100f },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            "Mengunduh " + updateProgress + "%",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    updateStatus?.let { status ->
+                        Spacer(Modifier.height(8.dp))
+                        Text(status, style = MaterialTheme.typography.bodySmall)
                     }
                     Spacer(Modifier.height(12.dp))
                     Text(
