@@ -180,3 +180,6 @@ Terakhir diperbarui: 2026-12-23, rilis v1.1.0, pending uji HP. User tes v1.0.0: 
   kali tidak mengambil src/gecko di AGP 9.1.1 (CI 51156865866,
   51157505592, 51158023315). Diganti direktori flavor standar
   src/gecko64 dan src/gecko32 (isi sama, beda artifact ABI).
+- CI 51158450240 merah: GeckoView 162 MediaSession pindah
+  top-level org.mozilla.geckoview.MediaSession, delegate-nya
+  MediaSession.Delegate (bukan GeckoSession.MediaSessionDelegate).

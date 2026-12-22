@@ -58,6 +58,7 @@ import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
+import org.mozilla.geckoview.MediaSession
 
 /**
  * SVIP versi utama: mesin GeckoView (Firefox) membuka YouTube murni
@@ -95,7 +96,7 @@ class MainActivity : ComponentActivity() {
     private var positionMs: Long = 0L
     private var durationMs: Long = 0L
     private var lastServicePushMs: Long = 0L
-    private var mediaSession: GeckoSession.MediaSession? = null
+    private var mediaSession: MediaSession? = null
 
     private val playbackReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -349,17 +350,17 @@ class MainActivity : ComponentActivity() {
             }
         }
         newSession.mediaSessionDelegate = object :
-            GeckoSession.MediaSessionDelegate {
+            MediaSession.Delegate {
             override fun onActivated(
                 session: GeckoSession,
-                mediaSession: GeckoSession.MediaSession
+                mediaSession: MediaSession
             ) {
                 this@MainActivity.mediaSession = mediaSession
             }
 
             override fun onDeactivated(
                 session: GeckoSession,
-                mediaSession: GeckoSession.MediaSession
+                mediaSession: MediaSession
             ) {
                 if (this@MainActivity.mediaSession == mediaSession) {
                     this@MainActivity.mediaSession = null
@@ -368,8 +369,8 @@ class MainActivity : ComponentActivity() {
 
             override fun onMetadata(
                 session: GeckoSession,
-                mediaSession: GeckoSession.MediaSession,
-                metadata: GeckoSession.MediaSession.Metadata
+                mediaSession: MediaSession,
+                metadata: MediaSession.Metadata
             ) {
                 this@MainActivity.mediaSession = mediaSession
                 if (metadata.title.isNotBlank()) {
@@ -390,7 +391,7 @@ class MainActivity : ComponentActivity() {
 
             override fun onPlaybackStateChange(
                 session: GeckoSession,
-                mediaSession: GeckoSession.MediaSession,
+                mediaSession: MediaSession,
                 playing: Boolean
             ) {
                 this@MainActivity.mediaSession = mediaSession
@@ -400,8 +401,8 @@ class MainActivity : ComponentActivity() {
 
             override fun onPositionState(
                 session: GeckoSession,
-                mediaSession: GeckoSession.MediaSession,
-                state: GeckoSession.MediaSession.PositionState
+                mediaSession: MediaSession,
+                state: MediaSession.PositionState
             ) {
                 positionMs = (state.position * 1000).toLong()
                 durationMs = (state.duration * 1000).toLong()
@@ -784,12 +785,11 @@ object GeckoRuntimeHolder {
                 .installBuiltIn(
                     "resource://android/assets/extensions/svip-adblock/"
                 )
-                .then { extension ->
+                .accept { extension ->
                     if (extension != null) {
                         runtime.webExtensionController
                             .setAllowedInPrivateBrowsing(extension, true)
                     }
-                    null
                 }
         } catch (e: Exception) {
             // Ekstensi gagal dipasang: pemutaran tetap jalan,
