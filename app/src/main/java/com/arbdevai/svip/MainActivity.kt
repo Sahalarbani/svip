@@ -9,6 +9,7 @@ import android.os.Message
 import android.webkit.CookieManager
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceResponse
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -44,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import com.arbdevai.svip.ui.SvipTheme
+import com.arbdevai.svip.web.AdBlock
+import java.io.ByteArrayInputStream
 import java.net.URLDecoder
 
 class MainActivity : ComponentActivity() {
@@ -55,6 +58,7 @@ class MainActivity : ComponentActivity() {
     private var loadProgress by mutableIntStateOf(0)
     private var errorMessage by mutableStateOf<String?>(null)
     private var popupWebView by mutableStateOf<WebView?>(null)
+    var adblockEnabled: Boolean = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -232,8 +236,23 @@ class MainActivity : ComponentActivity() {
             return handleNavigation(view, Uri.parse(url))
         }
 
+        override fun shouldInterceptRequest(
+            view: WebView,
+            request: WebResourceRequest
+        ): WebResourceResponse? {
+            if (adblockEnabled && AdBlock.shouldBlock(request.url)) {
+                return WebResourceResponse(
+                    "text/plain", "utf-8", ByteArrayInputStream(ByteArray(0))
+                )
+            }
+            return null
+        }
+
         override fun onPageFinished(view: WebView, url: String?) {
             CookieManager.getInstance().flush()
+            if (adblockEnabled && url != null && isInternalHost(Uri.parse(url).host)) {
+                view.evaluateJavascript(AdBlock.COSMETIC_SCRIPT, null)
+            }
         }
 
         override fun onReceivedError(
