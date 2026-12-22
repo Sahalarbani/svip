@@ -277,3 +277,14 @@ Pending uji HP ulang: background layar mati, iklan, login.
   ekstensi terpasang sebelum load pertama agar perilaku berhasil
   konsisten sejak cold start, tanpa membongkar jalur yang terbukti.
 - v1.2.3 CI 51163567496 success.
+- Update v1.2.0 terbukti tidak bekerja di HP user (buka-tutup+kill,
+  popup tidak muncul). Akar masalah: updater v1.2.0 mencari prefix
+  asset "SVIP-Gecko-" tetapi asset sejak v1.2.1 diganti
+  "SVIPGecko-" agar updater Lite lama tidak salah ambil; prefix
+  tidak cocok, cek gagal senyap. v1.2.4: updater menerima kedua
+  pola prefix, rilis menyertakan asset nama lama
+  SVIP-Gecko-<abi>-v1.2.4.apk agar v1.2.0 ikut melihat update
+  (updater Lite lama melewatinya karena sisa nama bukan numerik),
+  kegagalan cek dicatat ke logcat tag SVIPUpdate, guard CI
+  scripts/verify_update_assets.py menguji parsing nama asset nyata
+  v1.2.0-v1.2.4 dan isolasi Lite/Gecko/ABI. Lite naik v1.1.5.

@@ -717,6 +717,7 @@ class MainActivity : ComponentActivity() {
             val info = try {
                 UpdateManager.checkLatest()
             } catch (e: Exception) {
+                android.util.Log.w("SVIPUpdate", "cek update exception", e)
                 null
             }
             runOnUiThread {

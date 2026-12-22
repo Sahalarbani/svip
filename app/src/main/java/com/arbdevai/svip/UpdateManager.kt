@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.util.Log
 import androidx.core.content.FileProvider
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -28,6 +29,8 @@ data class UpdateInfo(
  */
 object UpdateManager {
 
+    private const val TAG = "SVIPUpdate"
+
     private const val RELEASES_API =
         "https://api.github.com/repos/Sahalarbani/svip/releases/latest"
 
@@ -37,13 +40,21 @@ object UpdateManager {
      * universal tanpa native lib. Asset versi/ABI lain tidak
      * pernah diambil.
      */
-    fun assetPrefix(): String {
+    fun assetPrefix(): String = assetPrefixes().first()
+
+    /**
+     * Semua prefix yang dikenali versi ini. Gecko menerima pola baru
+     * "SVIPGecko-" DAN pola lama "SVIP-Gecko-" (v1.2.0): nama asset
+     * berubah antar rilis pernah membuat popup update tidak pernah
+     * muncul karena prefix tidak cocok.
+     */
+    fun assetPrefixes(): List<String> {
         val base = BuildConfig.UPDATE_ASSET_PREFIX
-        if (!base.contains("Gecko")) return base
+        if (!base.contains("Gecko")) return listOf(base)
         val abi = Build.SUPPORTED_ABIS.firstOrNull {
             it == "arm64-v8a" || it == "armeabi-v7a"
         } ?: "arm64-v8a"
-        return base + abi + "-"
+        return listOf("SVIPGecko-$abi-", "SVIP-Gecko-$abi-")
     }
 
     private val client = OkHttpClient.Builder()
@@ -61,15 +72,24 @@ object UpdateManager {
             .header("User-Agent", "SVIP/" + BuildConfig.VERSION_NAME)
             .build()
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return null
-            val body = response.body?.string() ?: return null
+            if (!response.isSuccessful) {
+                Log.w(TAG, "cek update gagal: HTTP " + response.code)
+                return null
+            }
+            val body = response.body?.string() ?: run {
+                Log.w(TAG, "cek update gagal: body kosong")
+                return null
+            }
             val json = JSONObject(body)
             // Tag bisa "v1.1.2" atau "1.1.2"; ambil bagian numeriknya.
             val tag = json.optString("tag_name").trim()
                 .removePrefix("v").removePrefix("V")
                 .takeWhile { it.isDigit() || it == '.' }
                 .trim('.')
-            val assets = json.optJSONArray("assets") ?: return null
+            val assets = json.optJSONArray("assets") ?: run {
+                Log.w(TAG, "cek update gagal: tidak ada assets, tag=" + tag)
+                return null
+            }
             // Hanya asset versi ini (Lite/Gecko terpisah tegas):
             // prefix dari BuildConfig, versi diparse dari nama asset,
             // bukan tag rilis gabungan.
@@ -77,12 +97,14 @@ object UpdateManager {
             for (i in 0 until assets.length()) {
                 val asset = assets.getJSONObject(i)
                 val name = asset.optString("name")
-                if (!name.startsWith(assetPrefix(), ignoreCase = true)) continue
+                val prefix = assetPrefixes().firstOrNull {
+                    name.startsWith(it, ignoreCase = true)
+                } ?: continue
                 if (!name.endsWith(".apk", ignoreCase = true)) continue
                 val url = asset.optString("browser_download_url")
                 if (url.isBlank()) continue
                 val assetVersion = name
-                    .removePrefix(assetPrefix())
+                    .substring(prefix.length)
                     .removeSuffix(".apk")
                     .removePrefix("v").removePrefix("V")
                     .takeWhile { it.isDigit() || it == '.' }
@@ -100,6 +122,12 @@ object UpdateManager {
                     sha256Digest = digest
                 )
             }
+            Log.i(
+                TAG,
+                "cek update: lokal=" + BuildConfig.VERSION_NAME +
+                    " tag=" + tag + " hasil=" +
+                    (best?.versionName ?: "tidak ada yang lebih baru")
+            )
             return best
         }
     }

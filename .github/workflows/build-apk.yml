@@ -36,6 +36,9 @@ jobs:
       - name: Make Gradle executable
         run: chmod +x ./gradlew
 
+      - name: Guard parsing nama asset update
+        run: python3 scripts/verify_update_assets.py
+
       - name: Decode release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -82,9 +85,12 @@ jobs:
           LITE=$(ls app/build/outputs/apk/lite/release/*.apk | head -n 1)
           G64=$(ls app/build/outputs/apk/gecko64/release/*.apk | head -n 1)
           G32=$(ls app/build/outputs/apk/gecko32/release/*.apk | head -n 1)
-          cp "$LITE" "release-assets/SVIP-Lite-v1.1.4.apk"
-          cp "$G64" "release-assets/SVIPGecko-arm64-v8a-v1.2.3.apk"
-          cp "$G32" "release-assets/SVIPGecko-armeabi-v7a-v1.2.3.apk"
+          cp "$LITE" "release-assets/SVIP-Lite-v1.1.5.apk"
+          cp "$G64" "release-assets/SVIPGecko-arm64-v8a-v1.2.4.apk"
+          cp "$G32" "release-assets/SVIPGecko-armeabi-v7a-v1.2.4.apk"
+          # Nama lama agar updater v1.2.0 (prefix SVIP-Gecko-) ikut melihat update ini.
+          cp "$G64" "release-assets/SVIP-Gecko-arm64-v8a-v1.2.4.apk"
+          cp "$G32" "release-assets/SVIP-Gecko-armeabi-v7a-v1.2.4.apk"
           ls -la release-assets/
 
       - name: Generate Release Notes
@@ -102,6 +108,8 @@ jobs:
           name: SVIP ${{ steps.check_release.outputs.tag }}
           body_path: release-notes.md
           files: |
-            release-assets/SVIP-Lite-v1.1.4.apk
-            release-assets/SVIPGecko-arm64-v8a-v1.2.3.apk
-            release-assets/SVIPGecko-armeabi-v7a-v1.2.3.apk
+            release-assets/SVIP-Lite-v1.1.5.apk
+            release-assets/SVIPGecko-arm64-v8a-v1.2.4.apk
+            release-assets/SVIPGecko-armeabi-v7a-v1.2.4.apk
+            release-assets/SVIP-Gecko-arm64-v8a-v1.2.4.apk
+            release-assets/SVIP-Gecko-armeabi-v7a-v1.2.4.apk

@@ -15,8 +15,8 @@ android {
         applicationId = "com.arbdevai.svip"
         minSdk = 29
         targetSdk = 36
-        versionCode = 10104
-        versionName = "1.1.4"
+        versionCode = 10105
+        versionName = "1.1.5"
     }
 
     flavorDimensions += "engine"
@@ -31,8 +31,8 @@ android {
         create("gecko64") {
             dimension = "engine"
             applicationIdSuffix = ".gecko"
-            versionCode = 10203
-            versionName = "1.2.3"
+            versionCode = 10204
+            versionName = "1.2.4"
             ndk { abiFilters += "arm64-v8a" }
             buildConfigField(
                 "String", "UPDATE_ASSET_PREFIX", "\"SVIPGecko-\""
@@ -41,8 +41,8 @@ android {
         create("gecko32") {
             dimension = "engine"
             applicationIdSuffix = ".gecko"
-            versionCode = 10203
-            versionName = "1.2.3"
+            versionCode = 10204
+            versionName = "1.2.4"
             ndk { abiFilters += "armeabi-v7a" }
             buildConfigField(
                 "String", "UPDATE_ASSET_PREFIX", "\"SVIPGecko-\""
