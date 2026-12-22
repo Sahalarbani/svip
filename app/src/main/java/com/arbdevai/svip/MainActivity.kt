@@ -9,7 +9,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.graphics.drawable.Icon
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import android.os.Build
 import android.util.Rational
 import android.net.Uri
@@ -32,19 +40,25 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import com.arbdevai.svip.ui.SvipTheme
@@ -70,9 +85,15 @@ class MainActivity : ComponentActivity() {
     private var loadProgress by mutableIntStateOf(0)
     private var errorMessage by mutableStateOf<String?>(null)
     private var popupWebView by mutableStateOf<WebView?>(null)
+    private lateinit var settings: SettingsStore
     var adblockEnabled: Boolean = true
     var backgroundEnabled: Boolean = true
     var pipEnabled: Boolean = true
+    private var showGlassBar by mutableStateOf(false)
+    private var showSettings by mutableStateOf(false)
+    private var inPipMode by mutableStateOf(false)
+    private var fullscreenView: View? = null
+    private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private var isPlaying: Boolean = false
     private var currentTitle: String = ""
 
@@ -90,6 +111,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        settings = SettingsStore(this)
+        adblockEnabled = settings.adblockEnabled
+        backgroundEnabled = settings.backgroundEnabled
+        pipEnabled = settings.pipEnabled
         restoredState = savedInstanceState?.getBundle(KEY_WEBVIEW_STATE)
         initialUrl = intent?.data?.toString() ?: HOME_URL
         val filter = IntentFilter().apply {
@@ -156,6 +181,7 @@ class MainActivity : ComponentActivity() {
             val popup = popupWebView
             val view = webView
             when {
+                fullscreenView != null -> exitFullscreen()
                 popup != null -> closePopup()
                 view != null && view.canGoBack() -> view.goBack()
                 else -> finish()
@@ -177,6 +203,9 @@ class MainActivity : ComponentActivity() {
                     trackColor = Color.Transparent
                 )
             }
+            if (!inPipMode) {
+                GlassControlBar(modifier = Modifier.align(Alignment.BottomCenter))
+            }
             errorMessage?.let { message ->
                 ErrorPanel(
                     message = message,
@@ -187,6 +216,9 @@ class MainActivity : ComponentActivity() {
                     }
                 )
             }
+        }
+        if (showSettings) {
+            SettingsDialog()
         }
         popupWebView?.let { popup ->
             Dialog(onDismissRequest = { closePopup() }) {
@@ -199,6 +231,100 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
+        }
+    }
+
+    @Composable
+    private fun GlassControlBar(modifier: Modifier) {
+        LaunchedEffect(showGlassBar) {
+            if (showGlassBar) {
+                delay(5000)
+                showGlassBar = false
+            }
+        }
+        if (!showGlassBar) {
+            Box(
+                modifier = modifier
+                    .padding(bottom = 76.dp)
+                    .background(Color(0xB3121212), RoundedCornerShape(99.dp))
+                    .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(99.dp))
+                    .clickable { showGlassBar = true }
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+            ) {
+                Text("SVIP", style = MaterialTheme.typography.labelMedium)
+            }
+            return
+        }
+        Row(
+            modifier = modifier
+                .padding(bottom = 76.dp)
+                .background(Color(0xCC121212), RoundedCornerShape(99.dp))
+                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(99.dp))
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = { enterPip() }) { Text("PiP") }
+            TextButton(onClick = { togglePlayback() }) { Text("Putar/Jeda") }
+            TextButton(onClick = { webView?.reload() }) { Text("Muat ulang") }
+            TextButton(onClick = { showSettings = true }) { Text("Pengaturan") }
+        }
+    }
+
+    @Composable
+    private fun SettingsDialog() {
+        var adblock by mutableStateOf(adblockEnabled)
+        var background by mutableStateOf(backgroundEnabled)
+        var pip by mutableStateOf(pipEnabled)
+        AlertDialog(
+            onDismissRequest = { showSettings = false },
+            title = { Text("Pengaturan SVIP") },
+            text = {
+                Column {
+                    SettingRow("Blokir iklan", adblock) { value ->
+                        adblock = value
+                        adblockEnabled = value
+                        settings.adblockEnabled = value
+                        webView?.reload()
+                    }
+                    SettingRow("Putar di latar belakang", background) { value ->
+                        background = value
+                        backgroundEnabled = value
+                        settings.backgroundEnabled = value
+                        if (!value) PlaybackService.stop(this@MainActivity)
+                    }
+                    SettingRow("Picture-in-Picture", pip) { value ->
+                        pip = value
+                        pipEnabled = value
+                        settings.pipEnabled = value
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "SVIP versi " + BuildConfig.VERSION_NAME,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        "YouTube web di WebView sistem, tanpa iklan, " +
+                            "background play, dan PiP.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSettings = false }) { Text("Tutup") }
+            }
+        )
+    }
+
+    @Composable
+    private fun SettingRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, modifier = Modifier.weight(1f))
+            Switch(checked = checked, onCheckedChange = onChange)
         }
     }
 
@@ -421,6 +547,55 @@ class MainActivity : ComponentActivity() {
         override fun onCloseWindow(window: WebView) {
             closePopup()
         }
+
+        override fun onShowCustomView(
+            view: View,
+            callback: WebChromeClient.CustomViewCallback
+        ) {
+            if (fullscreenView != null) {
+                callback.onCustomViewHidden()
+                return
+            }
+            fullscreenView = view
+            fullscreenCallback = callback
+            val decor = window.decorView as FrameLayout
+            decor.addView(
+                view,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            )
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+
+        override fun onHideCustomView() {
+            exitFullscreen()
+        }
+    }
+
+    private fun exitFullscreen() {
+        val view = fullscreenView ?: return
+        val decor = window.decorView as FrameLayout
+        decor.removeView(view)
+        fullscreenView = null
+        fullscreenCallback?.onCustomViewHidden()
+        fullscreenCallback = null
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.show(WindowInsetsCompat.Type.systemBars())
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        inPipMode = isInPictureInPictureMode
     }
 
     inner class PlaybackBridge {
