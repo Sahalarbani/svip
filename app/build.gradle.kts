@@ -53,14 +53,14 @@ android {
     // hanya artifact GeckoView per ABI, bukan fat APK dua ABI.
     sourceSets {
         getByName("gecko64") {
-            java.srcDirs("src/gecko/java")
-            res.srcDirs("src/gecko/res")
-            assets.srcDirs("src/gecko/assets")
+            java.srcDir("src/gecko/java")
+            res.srcDir("src/gecko/res")
+            assets.srcDir("src/gecko/assets")
         }
         getByName("gecko32") {
-            java.srcDirs("src/gecko/java")
-            res.srcDirs("src/gecko/res")
-            assets.srcDirs("src/gecko/assets")
+            java.srcDir("src/gecko/java")
+            res.srcDir("src/gecko/res")
+            assets.srcDir("src/gecko/assets")
         }
     }
 

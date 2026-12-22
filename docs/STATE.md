@@ -171,3 +171,8 @@ Terakhir diperbarui: 2026-12-23, rilis v1.1.0, pending uji HP. User tes v1.0.0: 
   blokir host iklan + kosmetik + spoof visibilitas. Terpasang atau
   tidaknya ekstensi di runtime pending uji HP, tidak diklaim.
   Minify/shrink dimatikan (risiko R8 Gecko terbukti di Sclone).
+- CI 51156865866 merah: compileGecko64 MainActivity unresolved.
+  Pola: java.srcDirs(...) di sourceSet flavor tidak mengambil
+  src/gecko/java; diganti srcDir(...) aditif. Catatan Lite:
+  APK berisi libandroidx.graphics.path.so kecil dari Compose
+  untuk semua ABI dalam satu APK universal.
