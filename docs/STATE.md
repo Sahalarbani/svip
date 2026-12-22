@@ -263,3 +263,6 @@ Pending uji HP ulang: background layar mati, iklan, login.
   aplikasi, cookie first-party tersimpan antar restart/update.
   Pending uji HP: picker muncul, email terisi, autofill muncul,
   sesi tetap login setelah restart/update.
+- CI login 51163202263 merah: Autofill.Delegate API lama
+  onAutofill/Notify sudah dihapus sejak GeckoView 104; diganti
+  onSessionStart/onNodeFocus/onSessionCommit/onSessionCancel.

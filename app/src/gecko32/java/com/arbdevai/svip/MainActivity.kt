@@ -452,26 +452,51 @@ class MainActivity : ComponentActivity() {
         // mengisi form login Google. Cookie Chrome TIDAK bisa
         // dipindah ke Gecko; ini jalur sah terdekat.
         newSession.autofillDelegate = object : Autofill.Delegate {
-            override fun onAutofill(
-                session: GeckoSession,
-                notify: Int,
-                node: Autofill.Node?
-            ) {
+            override fun onSessionStart(session: GeckoSession) {
                 val view = geckoView ?: return
-                val manager = getSystemService(AutofillManager::class.java)
-                    ?: return
                 try {
-                    when (notify) {
-                        Autofill.Notify.SESSION_STARTED ->
-                            manager.requestAutofill(view)
-                        Autofill.Notify.NODE_FOCUSED ->
-                            manager.notifyViewEntered(view)
-                        Autofill.Notify.SESSION_COMMITTED,
-                        Autofill.Notify.SESSION_CANCELED ->
-                            manager.notifyViewExited(view)
-                    }
+                    getSystemService(AutofillManager::class.java)
+                        ?.requestAutofill(view)
                 } catch (e: Exception) {
                     // Autofill tidak tersedia: ketik manual tetap bisa.
+                }
+            }
+
+            override fun onNodeFocus(
+                session: GeckoSession,
+                node: Autofill.Node,
+                data: Autofill.NodeData
+            ) {
+                val view = geckoView ?: return
+                try {
+                    getSystemService(AutofillManager::class.java)
+                        ?.notifyViewEntered(view)
+                } catch (e: Exception) {
+                    // Abaikan.
+                }
+            }
+
+            override fun onSessionCommit(
+                session: GeckoSession,
+                node: Autofill.Node,
+                data: Autofill.NodeData
+            ) {
+                val view = geckoView ?: return
+                try {
+                    getSystemService(AutofillManager::class.java)
+                        ?.notifyViewExited(view)
+                } catch (e: Exception) {
+                    // Abaikan.
+                }
+            }
+
+            override fun onSessionCancel(session: GeckoSession) {
+                val view = geckoView ?: return
+                try {
+                    getSystemService(AutofillManager::class.java)
+                        ?.notifyViewExited(view)
+                } catch (e: Exception) {
+                    // Abaikan.
                 }
             }
         }
