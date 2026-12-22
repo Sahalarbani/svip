@@ -13,12 +13,14 @@ object PlaybackMonitor {
           setInterval(function() {
             var v = document.querySelector('video');
             var playing = !!(v && !v.paused && !v.ended && v.readyState > 2);
+            var hasVideo = !!(v && v.duration > 0 &&
+              (playing || v.currentTime > 0));
             var title = document.title || '';
-            var key = playing + '|' + title;
+            var key = playing + '|' + hasVideo + '|' + title;
             if (key !== last) {
               last = key;
               if (window.SvipBridge) {
-                window.SvipBridge.onPlaybackState(playing, title);
+                window.SvipBridge.onPlaybackState(playing, hasVideo, title);
               }
             }
           }, 1000);

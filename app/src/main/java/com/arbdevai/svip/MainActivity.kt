@@ -23,6 +23,9 @@ import android.util.Rational
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Bundle
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.Message
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
@@ -71,7 +74,10 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import com.arbdevai.svip.ui.SvipTheme
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.arbdevai.svip.web.AdBlock
+import com.arbdevai.svip.web.DocumentScripts
 import com.arbdevai.svip.web.PlaybackMonitor
 import java.io.ByteArrayInputStream
 import java.net.URLDecoder
@@ -99,6 +105,8 @@ class MainActivity : ComponentActivity() {
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private var isPlaying: Boolean = false
     private var currentTitle: String = ""
+    private var audioFocusRequest: AudioFocusRequest? = null
+    private var hasAudioFocus: Boolean = false
 
     private val playbackReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -106,6 +114,7 @@ class MainActivity : ComponentActivity() {
                 PlaybackService.ACTION_TOGGLE -> togglePlayback()
                 PlaybackService.ACTION_STOP -> {
                     webView?.evaluateJavascript(PlaybackMonitor.PAUSE_SCRIPT, null)
+                    abandonAudioFocus()
                     PlaybackService.stop(this@MainActivity)
                 }
             }
@@ -221,6 +230,64 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         CookieManager.getInstance().flush()
         super.onPause()
+        keepWebViewAlive()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        keepWebViewAlive()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        webView?.onResume()
+    }
+
+    /**
+     * Inti background play: WebView tidak pernah di-pause. v1.0.0 memang
+     * tidak memanggil webView.onPause(), tetapi YouTube pause sendiri
+     * lewat Page Visibility API dan Chromium menahan media saat Activity
+     * berhenti. Spoof visibilitas (document start) + onResume/resumeTimers
+     * di sini yang menjaga audio tetap jalan di latar dan di PiP.
+     */
+    private fun keepWebViewAlive() {
+        if (backgroundEnabled && isPlaying) {
+            webView?.onResume()
+            webView?.resumeTimers()
+        }
+    }
+
+    private fun requestAudioFocus() {
+        if (hasAudioFocus) return
+        val manager = getSystemService(AudioManager::class.java) ?: return
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            .setOnAudioFocusChangeListener { change ->
+                if (change == AudioManager.AUDIOFOCUS_LOSS) {
+                    hasAudioFocus = false
+                    webView?.evaluateJavascript(PlaybackMonitor.PAUSE_SCRIPT, null)
+                }
+            }
+            .build()
+        audioFocusRequest = request
+        hasAudioFocus =
+            manager.requestAudioFocus(request) ==
+                AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+    }
+
+    private fun abandonAudioFocus() {
+        val manager = getSystemService(AudioManager::class.java)
+        val request = audioFocusRequest
+        if (manager != null && request != null) {
+            manager.abandonAudioFocusRequest(request)
+        }
+        audioFocusRequest = null
+        hasAudioFocus = false
     }
 
     override fun onDestroy() {
@@ -229,6 +296,7 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) {
             // Receiver sudah terlepas.
         }
+        abandonAudioFocus()
         PlaybackService.stop(this)
         popupWebView?.destroy()
         popupWebView = null
@@ -352,6 +420,11 @@ class MainActivity : ComponentActivity() {
                         background = value
                         backgroundEnabled = value
                         settings.backgroundEnabled = value
+                        webView?.evaluateJavascript(
+                            "try{localStorage.setItem('svip_background','" +
+                                (if (value) "1" else "0") + "')}catch(e){}",
+                            null
+                        )
                         if (!value) PlaybackService.stop(this@MainActivity)
                     }
                     SettingRow("Picture-in-Picture", pip) { value ->
@@ -441,6 +514,7 @@ class MainActivity : ComponentActivity() {
         val view = WebView(context)
         configureWebView(view)
         view.addJavascriptInterface(PlaybackBridge(), "SvipBridge")
+        installDocumentStartScripts(view)
         view.webViewClient = SvipWebViewClient()
         view.webChromeClient = SvipChromeClient()
         webView = view
@@ -451,6 +525,29 @@ class MainActivity : ComponentActivity() {
             view.loadUrl(initialUrl)
         }
         return view
+    }
+
+    /**
+     * Pasang script sejak document start agar spoof visibilitas berlaku
+     * sebelum JavaScript YouTube membaca document.hidden. Bila WebView
+     * sistem tidak mendukungnya, fallback injeksi di onPageStarted.
+     */
+    private fun installDocumentStartScripts(view: WebView) {
+        if (!WebViewFeature.isFeatureSupported(
+                WebViewFeature.DOCUMENT_START_SCRIPT
+            )
+        ) {
+            return
+        }
+        try {
+            WebViewCompat.addDocumentStartJavaScript(
+                view,
+                DocumentScripts.VISIBILITY_SCRIPT,
+                DocumentScripts.ALLOWED_ORIGINS
+            )
+        } catch (e: Exception) {
+            // Fallback onPageStarted tetap berjalan.
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -511,6 +608,12 @@ class MainActivity : ComponentActivity() {
                 )
             }
             return null
+        }
+
+        override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+            if (url != null && isInternalHost(Uri.parse(url).host)) {
+                view.evaluateJavascript(DocumentScripts.VISIBILITY_SCRIPT, null)
+            }
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
@@ -686,20 +789,31 @@ class MainActivity : ComponentActivity() {
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         inPipMode = isInPictureInPictureMode
+        if (isInPictureInPictureMode) {
+            // Masuk PiP membuat Activity pause; tanpa ini audio PiP mati.
+            webView?.onResume()
+            webView?.resumeTimers()
+        }
     }
 
     inner class PlaybackBridge {
         @JavascriptInterface
-        fun onPlaybackState(playing: Boolean, title: String) {
+        fun onPlaybackState(playing: Boolean, hasVideo: Boolean, title: String) {
             runOnUiThread {
                 // Bridge hanya dipercaya dari halaman YouTube/Google.
                 val host = webView?.url?.let { Uri.parse(it).host }
                 if (!isInternalHost(host)) return@runOnUiThread
                 isPlaying = playing
                 currentTitle = title.removeSuffix(" - YouTube").trim()
-                if (backgroundEnabled && playing) {
-                    PlaybackService.start(this@MainActivity, true, currentTitle)
-                } else if (!playing) {
+                if (playing) {
+                    requestAudioFocus()
+                }
+                if (backgroundEnabled && hasVideo) {
+                    // Pause tidak menghentikan service: notifikasi berubah
+                    // jadi dijeda dan user bisa melanjutkan dari latar.
+                    PlaybackService.start(this@MainActivity, playing, currentTitle)
+                } else if (!hasVideo) {
+                    abandonAudioFocus()
                     PlaybackService.stop(this@MainActivity)
                 }
             }

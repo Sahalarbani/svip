@@ -1,6 +1,6 @@
 # STATE SVIP
 
-Terakhir diperbarui: 2026-12-23, rilis v1.0.0 selesai, pending uji HP.
+Terakhir diperbarui: 2026-12-23, perbaikan v1.1.0 berjalan. User tes v1.0.0: logo/UI jelek (desain final pending pilihan user), adblock tidak kerja, background tidak jalan, PiP tanpa suara.
 
 ## Status bagian
 
@@ -20,3 +20,26 @@ Terakhir diperbarui: 2026-12-23, rilis v1.0.0 selesai, pending uji HP.
 ## Known CI Failure Patterns
 
 - (belum ada)
+
+## Audit v1.0.0 (dari kode + laporan user 2026-12-23)
+
+- Background mati: tidak ada spoof Page Visibility API, YouTube pause
+  sendiri saat halaman hidden; tidak ada audio focus/WakeLock/MediaSession;
+  monitor melapor pause lalu service langsung berhenti.
+- PiP tanpa suara: masuk PiP membuat Activity pause dan halaman hidden,
+  penyebab sama.
+- Adblock tidak kerja: hanya blokir host/path + kosmetik; iklan player
+  datang dari player response domain yang sama (adPlacements/playerAds).
+- Teks pill merah: TextButton memakai warna primary tema (merah) di atas
+  glass transparan.
+
+## Perbaikan v1.1.0
+
+- [ ] Bagian 1 Background + PiP: spoof visibilitas document-start
+  (AndroidX WebKit 1.18.0), WebView tidak di-pause, audio focus,
+  WakeLock parsial + MediaSession di service, service tidak berhenti
+  saat pause.
+- [ ] Bagian 2 Adblock kuat: pangkas adPlacements/playerAds/adSlots
+  dari JSON player sejak document start + hitungan blokir jujur.
+- [ ] Bagian 3 Pill putih tegas + rilis v1.1.0 (desain logo/UI final
+  pending pilihan user, tidak diubah di rilis ini).
