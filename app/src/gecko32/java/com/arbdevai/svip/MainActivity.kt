@@ -57,6 +57,7 @@ import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
 import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.MediaSession
 
@@ -245,7 +246,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun createSession(): GeckoSession {
-        val newSession = GeckoSession()
+        // suspendMediaWhenInactive=false: Gecko tidak menangguhkan
+        // media saat sesi tidak aktif di latar (default-nya true dan
+        // itulah salah satu penyebab background mati).
+        val newSession = GeckoSession(
+            GeckoSessionSettings.Builder()
+                .suspendMediaWhenInactive(false)
+                .useTrackingProtection(true)
+                .allowJavascript(true)
+                .build()
+        )
         newSession.navigationDelegate = object :
             GeckoSession.NavigationDelegate {
             override fun onLocationChange(
@@ -488,7 +498,23 @@ class MainActivity : ComponentActivity() {
                     val newSession = createSession()
                     session = newSession
                     view.setSession(newSession)
-                    newSession.loadUri(initialUrl)
+                    // Pasang ekstensi adblock/background DULU, baru
+                    // muat YouTube. Memuat halaman sebelum ekstensi
+                    // siap membuat content script tidak pernah jalan
+                    // di halaman pertama (iklan lolos, spoof
+                    // visibilitas tidak terpasang).
+                    var loaded = false
+                    val loadOnce = {
+                        if (!loaded) {
+                            loaded = true
+                            newSession.loadUri(initialUrl)
+                        }
+                    }
+                    GeckoRuntimeHolder.ensureExtension(this@MainActivity) {
+                        runOnUiThread { loadOnce() }
+                    }
+                    android.os.Handler(android.os.Looper.getMainLooper())
+                        .postDelayed({ loadOnce() }, 4000)
                     view
                 }
             )
@@ -775,6 +801,47 @@ object GeckoRuntimeHolder {
     @Volatile
     private var runtime: GeckoRuntime? = null
 
+    @Volatile
+    private var extensionReady: Boolean = false
+
+    /**
+     * Pastikan ekstensi bawaan svip-adblock terpasang sebelum
+     * halaman pertama dimuat. Callback selalu dipanggil (sukses
+     * maupun gagal) agar pemuatan tidak menggantung.
+     */
+    fun ensureExtension(context: Context, onReady: () -> Unit) {
+        if (extensionReady) {
+            onReady()
+            return
+        }
+        try {
+            getOrCreate(context).webExtensionController
+                .ensureBuiltIn(
+                    "resource://android/assets/extensions/svip-adblock/",
+                    "svip-adblock@arbdevai"
+                )
+                .accept(
+                    { extension ->
+                        if (extension != null) {
+                            getOrCreate(context).webExtensionController
+                                .setAllowedInPrivateBrowsing(
+                                    extension, true
+                                )
+                        }
+                        extensionReady = true
+                        onReady()
+                    },
+                    {
+                        // Gagal pasang: lanjut muat, adblock tidak
+                        // diklaim bekerja (dicatat di STATE.md).
+                        onReady()
+                    }
+                )
+        } catch (e: Exception) {
+            onReady()
+        }
+    }
+
     fun getOrCreate(context: Context): GeckoRuntime {
         runtime?.let { return it }
         return synchronized(this) {
@@ -795,22 +862,6 @@ object GeckoRuntimeHolder {
             )
             .javaScriptEnabled(true)
             .build()
-        val runtime = GeckoRuntime.create(appContext, settings)
-        try {
-            runtime.webExtensionController
-                .installBuiltIn(
-                    "resource://android/assets/extensions/svip-adblock/"
-                )
-                .accept { extension ->
-                    if (extension != null) {
-                        runtime.webExtensionController
-                            .setAllowedInPrivateBrowsing(extension, true)
-                    }
-                }
-        } catch (e: Exception) {
-            // Ekstensi gagal dipasang: pemutaran tetap jalan,
-            // adblock tidak diklaim bekerja.
-        }
-        return runtime
+        return GeckoRuntime.create(appContext, settings)
     }
 }

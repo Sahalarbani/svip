@@ -222,3 +222,29 @@ jangan push-fix satu-satu.
   nyala lagi dengan keep org.mozilla.**, asset Gecko diganti
   prefix SVIPGecko- (tidak cocok prefix updater lama), Lite
   v1.1.4, Gecko v1.2.1. Risiko R8 Gecko pending uji HP.
+
+## Audit tes HP Gecko v1.2.0 (user 2026-12-23 03:23)
+
+Stats for nerds user: cbrand mozilla, Firefox 162.0, client MWEB,
+fmt 243, afmt 251 Opus. Mesin benar Gecko, tetapi background
+masih mati dan iklan masih ada. Audit kode:
+- BUKAN uBlock Origin. Yang terpasang ekstensi bawaan sendiri
+  svip-adblock (pruning + host block), tidak pernah diklaim uBlock.
+- Akar bersama yang diduga: ekstensi dipasang async sementara
+  halaman langsung dimuat (race), dan spoof visibilitas disuntik
+  sebagai <script> inline yang diblokir CSP YouTube. Content
+  script tidak pernah efektif di halaman pertama.
+- Session tidak di-setActive(false) dan foreground service +
+  MediaSession ada, tetapi GeckoSessionSettings default
+  suspendMediaWhenInactive tidak dimatikan.
+Perbaikan menyeluruh v1.2.2 satu commit:
+- ensureBuiltIn ekstensi SEBELUM loadUri pertama (timeout 4 detik).
+- Spoof visibilitas via document.wrappedJSObject (Xray Firefox),
+  tanpa injeksi script inline; visibilitychange ditelan capture;
+  penjaga putar ulang di latar menghormati jeda manual.
+- suspendMediaWhenInactive(false) + useTrackingProtection(true).
+- Adblock lapis utama filterResponseData: pangkas
+  adPlacements/playerAds/adSlots dari JSON youtubei
+  player/next/browse sebelum sampai halaman, fail-safe.
+- Ekstensi versi 2.0 agar ensureBuiltIn memasang ulang.
+Pending uji HP ulang: background layar mati, iklan, login.
