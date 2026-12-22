@@ -92,6 +92,13 @@ class MainActivity : ComponentActivity() {
     private var updateStatus by mutableStateOf<String?>(null)
     private var updateProgress by mutableIntStateOf(-1)
     private var availableUpdate by mutableStateOf<UpdateInfo?>(null)
+    // Guard anti-spam cek update: jeda minimal antar cek dalam satu
+    // sesi, bukan throttle jam. Cek jalan tiap aplikasi dibuka atau
+    // dibawa ke depan.
+    private var lastUpdateCheckAttemptMs: Long = 0L
+    private var updateCheckRunning: Boolean = false
+    private var dismissedUpdateVersion: String? = null
+    private var pendingInstallFile: java.io.File? = null
     private var fullscreenView: View? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private var isPlaying: Boolean = false
@@ -166,18 +173,36 @@ class MainActivity : ComponentActivity() {
         maybeAutoCheckUpdate()
     }
 
+    /**
+     * Cek update diam-diam setiap aplikasi dibuka/dibawa ke depan.
+     * User maunya sat-set: popup hanya bila ada versi baru. Jeda
+     * minimal 60 detik antar percobaan hanya anti-spam API dalam satu
+     * sesi singkat, bukan throttle jam seperti v1.1.0 yang membuat
+     * popup tidak muncul berjam-jam setelah rilis baru.
+     */
     private fun maybeAutoCheckUpdate() {
+        // Versi terpasang berubah: reset penanda cek lama.
+        if (settings.lastSeenVersionCode != BuildConfig.VERSION_CODE) {
+            settings.lastSeenVersionCode = BuildConfig.VERSION_CODE
+            settings.lastUpdateCheckMs = 0L
+            lastUpdateCheckAttemptMs = 0L
+        }
         val now = System.currentTimeMillis()
-        if (now - settings.lastUpdateCheckMs < 6L * 60L * 60L * 1000L) return
+        if (updateCheckRunning) return
+        if (now - lastUpdateCheckAttemptMs < 60L * 1000L) return
+        lastUpdateCheckAttemptMs = now
         settings.lastUpdateCheckMs = now
+        updateCheckRunning = true
         Thread {
             val info = try {
                 UpdateManager.checkLatest()
             } catch (e: Exception) {
+                // Gagal jaringan: diam saja, coba lagi bukaan berikutnya.
                 null
             }
-            if (info != null) {
-                runOnUiThread {
+            runOnUiThread {
+                updateCheckRunning = false
+                if (info != null && info.versionName != dismissedUpdateVersion) {
                     availableUpdate = info
                 }
             }
@@ -195,6 +220,11 @@ class MainActivity : ComponentActivity() {
                 updateProgress = -1
                 if (file != null) {
                     updateStatus = "Unduhan terverifikasi, membuka installer..."
+                    if (!packageManager.canRequestPackageInstalls()) {
+                        // Simpan file; onResume melanjutkan install
+                        // setelah izin diberikan di layar sistem.
+                        pendingInstallFile = file
+                    }
                     UpdateManager.install(this, file)
                 } else {
                     updateStatus = "Unduhan gagal atau tidak terverifikasi. Coba lagi."
@@ -233,6 +263,16 @@ class MainActivity : ComponentActivity() {
         // Setelah kembali dari layar izin sistem, lanjut langkah berikutnya.
         if (::settings.isInitialized) {
             permissionStep = nextPermissionStep()
+            // Kembali dari layar izin install: lanjutkan install yang
+            // tertunda bila izin sekarang diberikan.
+            val pending = pendingInstallFile
+            if (pending != null && pending.exists() &&
+                packageManager.canRequestPackageInstalls()
+            ) {
+                pendingInstallFile = null
+                UpdateManager.install(this, pending)
+            }
+            maybeAutoCheckUpdate()
         }
     }
 
@@ -442,7 +482,10 @@ class MainActivity : ComponentActivity() {
         val info = availableUpdate ?: return
         AlertDialog(
             onDismissRequest = {
-                if (updateProgress < 0) availableUpdate = null
+                if (updateProgress < 0) {
+                    dismissedUpdateVersion = info.versionName
+                    availableUpdate = null
+                }
             },
             title = { Text("Update SVIP tersedia") },
             text = {
@@ -477,7 +520,10 @@ class MainActivity : ComponentActivity() {
             },
             dismissButton = {
                 if (updateProgress < 0) {
-                    TextButton(onClick = { availableUpdate = null }) {
+                    TextButton(onClick = {
+                        dismissedUpdateVersion = info.versionName
+                        availableUpdate = null
+                    }) {
                         Text("Nanti")
                     }
                 }

@@ -34,11 +34,16 @@ class SettingsStore(context: Context) {
         get() = prefs.getLong(KEY_LAST_UPDATE_CHECK, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_UPDATE_CHECK, value).apply()
 
+    var lastSeenVersionCode: Int
+        get() = prefs.getInt(KEY_LAST_SEEN_VERSION, 0)
+        set(value) = prefs.edit().putInt(KEY_LAST_SEEN_VERSION, value).apply()
+
     companion object {
         private const val KEY_ADBLOCK = "adblock"
         private const val KEY_BACKGROUND = "background"
         private const val KEY_PIP = "pip"
         private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
+        private const val KEY_LAST_SEEN_VERSION = "last_seen_version"
         private const val KEY_ASKED_NOTIFICATION = "asked_notification"
         private const val KEY_ASKED_INSTALL = "asked_install"
         private const val KEY_ASKED_BATTERY = "asked_battery"

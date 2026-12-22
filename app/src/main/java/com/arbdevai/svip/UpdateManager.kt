@@ -43,30 +43,40 @@ object UpdateManager {
         val request = Request.Builder()
             .url(RELEASES_API)
             .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "SVIP/" + BuildConfig.VERSION_NAME)
             .build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return null
             val body = response.body?.string() ?: return null
             val json = JSONObject(body)
-            val tag = json.optString("tag_name").removePrefix("v")
+            // Tag bisa "v1.1.2" atau "1.1.2"; ambil bagian numeriknya.
+            val tag = json.optString("tag_name").trim()
+                .removePrefix("v").removePrefix("V")
+                .takeWhile { it.isDigit() || it == '.' }
+                .trim('.')
             if (tag.isBlank() || !isNewer(tag, BuildConfig.VERSION_NAME)) return null
             val assets = json.optJSONArray("assets") ?: return null
+            var fallback: UpdateInfo? = null
             for (i in 0 until assets.length()) {
                 val asset = assets.getJSONObject(i)
                 val name = asset.optString("name")
-                if (name.endsWith(".apk", ignoreCase = true)) {
-                    val digest = asset.optString("digest")
-                        .removePrefix("sha256:")
-                        .ifBlank { null }
-                    return UpdateInfo(
-                        versionName = tag,
-                        downloadUrl = asset.optString("browser_download_url"),
-                        sizeBytes = asset.optLong("size", 0L),
-                        sha256Digest = digest
-                    )
-                }
+                if (!name.endsWith(".apk", ignoreCase = true)) continue
+                val url = asset.optString("browser_download_url")
+                if (url.isBlank()) continue
+                val digest = asset.optString("digest")
+                    .removePrefix("sha256:")
+                    .ifBlank { null }
+                val info = UpdateInfo(
+                    versionName = tag,
+                    downloadUrl = url,
+                    sizeBytes = asset.optLong("size", 0L),
+                    sha256Digest = digest
+                )
+                // Utamakan asset resmi SVIP-*.apk; APK lain hanya cadangan.
+                if (name.startsWith("SVIP-", ignoreCase = true)) return info
+                if (fallback == null) fallback = info
             }
-            return null
+            return fallback
         }
     }
 

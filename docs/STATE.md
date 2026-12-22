@@ -118,3 +118,22 @@ Terakhir diperbarui: 2026-12-23, rilis v1.1.0, pending uji HP. User tes v1.0.0: 
   Pending uji HP: video bisa diputar, tidak ada loop audio focus di
   log, iklan tidak lolos, background layar mati, PiP bersuara, panel
   media, popup update v1.1.0 ke v1.1.1.
+
+## Perbaikan v1.1.2 (in-app update tidak bekerja dari v1.1.0)
+
+- Akar masalah: maybeAutoCheckUpdate() di v1.1.0 memakai throttle
+  6 jam (now - lastUpdateCheckMs < 6 jam return). User membuka
+  v1.1.0 sekitar 02:28 WIB, v1.1.1 rilis 02:41, popup tidak muncul
+  karena cek berikutnya baru sekitar 08:28. User harus update manual.
+- Catatan jujur: versi terpasang lama tetap membawa throttle-nya,
+  jadi user di v1.1.0 tetap harus manual sekali ke v1.1.1/v1.1.2.
+  Perbaikan berlaku untuk update berikutnya.
+- [x] Bagian 1: throttle 6 jam dihapus. Cek diam-diam setiap
+  aplikasi dibuka (onCreate) dan dibawa ke depan (onResume), jeda
+  minimal 60 detik antar percobaan hanya anti-spam API dalam satu
+  sesi, guard anti-cek-berulang, penanda cek direset bila
+  versionCode berubah, gagal jaringan diam dan dicoba lagi bukaan
+  berikutnya, popup yang ditolak tidak menagih lagi dalam sesi yang
+  sama. Audit jalur lain: parsing tag numerik, asset SVIP-*.apk
+  diutamakan, URL kosong dilewati, User-Agent eksplisit, install
+  tertunda dilanjutkan setelah izin install diberikan.
