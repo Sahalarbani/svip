@@ -137,3 +137,8 @@ Terakhir diperbarui: 2026-12-23, rilis v1.1.0, pending uji HP. User tes v1.0.0: 
   sama. Audit jalur lain: parsing tag numerik, asset SVIP-*.apk
   diutamakan, URL kosong dilewati, User-Agent eksplisit, install
   tertunda dilanjutkan setelah izin install diberikan.
+- Bagian 1 commit 7bbd3c8, CI 51152693720 success.
+- [x] Bagian 2 Rilis v1.1.2 (versionCode 10102, keystore sama,
+  logo B, tanpa menu/UI tambahan). Pending uji HP: popup update
+  muncul saat aplikasi dibuka setelah rilis berikutnya, unduh dan
+  install berhasil, tidak ada popup berulang dalam satu sesi.
