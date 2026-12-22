@@ -113,3 +113,8 @@ Terakhir diperbarui: 2026-12-23, rilis v1.1.0, pending uji HP. User tes v1.0.0: 
   asing dibiarkan utuh. Intersep fetch dihapus: merekonstruksi
   Response dengan header asli (content-encoding/content-length) bisa
   merusak player response. JSON.parse/Response.json/ytInitial tetap.
+- Bagian 2 commit 422b030, CI 51150828242 success.
+- [x] Bagian 3 Rilis v1.1.1 (versionCode 10101, keystore sama).
+  Pending uji HP: video bisa diputar, tidak ada loop audio focus di
+  log, iklan tidak lolos, background layar mati, PiP bersuara, panel
+  media, popup update v1.1.0 ke v1.1.1.
