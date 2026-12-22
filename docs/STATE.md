@@ -1,6 +1,6 @@
 # STATE SVIP
 
-Terakhir diperbarui: 2026-12-23, perbaikan v1.1.0 berjalan. User tes v1.0.0: logo/UI jelek (desain final pending pilihan user), adblock tidak kerja, background tidak jalan, PiP tanpa suara.
+Terakhir diperbarui: 2026-12-23, rilis v1.1.0, pending uji HP. User tes v1.0.0: logo/UI jelek (desain final pending pilihan user), adblock tidak kerja, background tidak jalan, PiP tanpa suara.
 
 ## Status bagian
 
@@ -44,8 +44,8 @@ Terakhir diperbarui: 2026-12-23, perbaikan v1.1.0 berjalan. User tes v1.0.0: log
 - [x] Bagian 3 Logo B (commit 92f3528, CI 51146610509 success): pilihan user (S+play putih di atas merah jenuh
   squircle, tanpa gradasi) + pill putih tegas.
 - [x] Bagian 4 Tanpa menu/pill/pengaturan, update popup saja (commit 78eb166, CI 51147253279 success).
-- [ ] Bagian 5 MediaSession terdeteksi sistem + izin di awal.
-- [ ] Bagian 6 Rilis v1.1.0.
+- [x] Bagian 5 MediaSession terdeteksi sistem + izin di awal (commit d2fe061, CI 51147849498 success).
+- [x] Bagian 6 Rilis v1.1.0 (commit rilis ini).
 
 ## Koreksi desain user (2026-12-23)
 
@@ -75,3 +75,14 @@ Terakhir diperbarui: 2026-12-23, perbaikan v1.1.0 berjalan. User tes v1.0.0: log
   dulu sampai terbukti di HP. adblock-rust tahap berikutnya bila
   filter list memang dibutuhkan. Tidak diklaim menyelesaikan iklan
   YouTube sendirian.
+
+## Pending uji HP v1.1.0
+
+- Login Google, iklan benar-benar tidak lolos (pre/mid-roll, feed).
+- Background play minimize + layar mati, notifikasi/media panel kontrol.
+- PiP otomatis bersuara; bila mengganggu/bisu, matikan PiP.
+- MediaSession: panel media QS, lock screen, headset/Bluetooth,
+  next/prev/seek, artwork/judul/channel nyata.
+- Alur izin awal berurutan dan tidak muncul berulang setelah ditolak.
+- Popup update muncul dari v1.0.0 ke v1.1.0 dan install berhasil.
+- Logo B terbaca tegas di launcher.
