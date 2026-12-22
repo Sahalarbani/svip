@@ -75,6 +75,15 @@ class PlaybackService : Service() {
         val durationMs = intent?.getLongExtra(EXTRA_DURATION_MS, 0L) ?: 0L
         lastPlaying = playing
         lastTitle = title
+        // Artwork bitmap langsung (Gecko MediaSession memberi bitmap,
+        // bukan URL). Bila ada, pakai dan jangan unduh URL.
+        val bitmapExtra: Bitmap? = if (Build.VERSION.SDK_INT >= 33) {
+            intent?.getParcelableExtra(EXTRA_ARTWORK_BITMAP, Bitmap::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent?.getParcelableExtra(EXTRA_ARTWORK_BITMAP) as? Bitmap
+        }
+        if (bitmapExtra != null) artworkBitmap = bitmapExtra
         updateMediaSession(playing, title, channel, artwork, positionMs, durationMs)
         val notification = buildNotification(playing, title, channel)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -299,6 +308,7 @@ class PlaybackService : Service() {
         const val ACTION_SEEK = "com.arbdevai.svip.action.SEEK"
         const val ACTION_STOP = "com.arbdevai.svip.action.STOP_PLAYBACK"
         const val EXTRA_POSITION_MS = "position_ms"
+        const val EXTRA_ARTWORK_BITMAP = "artwork_bitmap"
         private const val CHANNEL_ID = "svip_playback"
         private const val NOTIFICATION_ID = 1001
         private const val EXTRA_PLAYING = "playing"
@@ -314,7 +324,8 @@ class PlaybackService : Service() {
             channel: String = "",
             artwork: String = "",
             positionMs: Long = 0L,
-            durationMs: Long = 0L
+            durationMs: Long = 0L,
+            artworkBitmap: Bitmap? = null
         ) {
             val intent = Intent(context, PlaybackService::class.java).apply {
                 putExtra(EXTRA_PLAYING, playing)
@@ -323,6 +334,9 @@ class PlaybackService : Service() {
                 putExtra(EXTRA_ARTWORK, artwork)
                 putExtra(EXTRA_POSITION_MS, positionMs)
                 putExtra(EXTRA_DURATION_MS, durationMs)
+                if (artworkBitmap != null) {
+                    putExtra(EXTRA_ARTWORK_BITMAP, artworkBitmap)
+                }
             }
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

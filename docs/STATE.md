@@ -158,3 +158,16 @@ Terakhir diperbarui: 2026-12-23, rilis v1.1.0, pending uji HP. User tes v1.0.0: 
   memakai tag; asset Lite WAJIB ditaruh pertama di rilis gabungan
   agar updater lama mengambil Lite, bukan Gecko.
 - Bagian 1: rename label Lite + updater asset terpisah, v1.1.3.
+- Bagian 1 selesai: commit 30dc9a9, CI 51156077765 success.
+- Bagian 2: flavor lite/gecko64/gecko32. GeckoView
+  162.0.20261218144139 (terbaru terverifikasi maven.mozilla.org
+  2026-12-23; AAR arm64 94.011.155 byte, armeabi-v7a 91.037.705
+  byte), asset terpisah per ABI, bukan fat APK. Updater Gecko
+  memilih ABI dari Build.SUPPORTED_ABIS. Lite universal tanpa
+  native lib (tidak ada .so, tanpa abiFilters). Adblock Gecko:
+  ekstensi bawaan svip-adblock (BUKAN uBlock Origin; uBlock tidak
+  dibundel karena lisensi/ukuran/signing belum terbukti aman
+  ditanam) berisi pruning adPlacements/playerAds/adSlots +
+  blokir host iklan + kosmetik + spoof visibilitas. Terpasang atau
+  tidaknya ekstensi di runtime pending uji HP, tidak diklaim.
+  Minify/shrink dimatikan (risiko R8 Gecko terbukti di Sclone).

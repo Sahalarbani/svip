@@ -15,9 +15,53 @@ android {
         applicationId = "com.arbdevai.svip"
         minSdk = 29
         targetSdk = 36
-        buildConfigField("String", "UPDATE_ASSET_PREFIX", "\"SVIP-Lite-\"")
         versionCode = 10103
         versionName = "1.1.3"
+    }
+
+    flavorDimensions += "engine"
+    productFlavors {
+        create("lite") {
+            dimension = "engine"
+            // WebView universal: tanpa native lib, satu APK semua ABI.
+            buildConfigField(
+                "String", "UPDATE_ASSET_PREFIX", "\"SVIP-Lite-\""
+            )
+        }
+        create("gecko64") {
+            dimension = "engine"
+            applicationIdSuffix = ".gecko"
+            versionCode = 10200
+            versionName = "1.2.0"
+            ndk { abiFilters += "arm64-v8a" }
+            buildConfigField(
+                "String", "UPDATE_ASSET_PREFIX", "\"SVIP-Gecko-\""
+            )
+        }
+        create("gecko32") {
+            dimension = "engine"
+            applicationIdSuffix = ".gecko"
+            versionCode = 10200
+            versionName = "1.2.0"
+            ndk { abiFilters += "armeabi-v7a" }
+            buildConfigField(
+                "String", "UPDATE_ASSET_PREFIX", "\"SVIP-Gecko-\""
+            )
+        }
+    }
+    // Source Gecko dipakai bersama flavor gecko64/gecko32; bedanya
+    // hanya artifact GeckoView per ABI, bukan fat APK dua ABI.
+    sourceSets {
+        getByName("gecko64") {
+            java.srcDirs("src/gecko/java")
+            res.srcDirs("src/gecko/res")
+            assets.srcDirs("src/gecko/assets")
+        }
+        getByName("gecko32") {
+            java.srcDirs("src/gecko/java")
+            res.srcDirs("src/gecko/res")
+            assets.srcDirs("src/gecko/assets")
+        }
     }
 
     lint {
@@ -39,8 +83,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -82,6 +126,15 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.media)
+    // GeckoView 162.0.20261218144139: versi terbaru terverifikasi di
+    // maven.mozilla.org 2026-12-23 (arm64 AAR 94.011.155 byte,
+    // armeabi-v7a AAR 91.037.705 byte).
+    "gecko64Implementation"(
+        "org.mozilla.geckoview:geckoview-arm64-v8a:162.0.20261218144139"
+    )
+    "gecko32Implementation"(
+        "org.mozilla.geckoview:geckoview-armeabi-v7a:162.0.20261218144139"
+    )
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
 }

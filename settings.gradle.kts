@@ -16,6 +16,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // GeckoView diterbitkan Mozilla di sini (flavor Gecko saja).
+        maven { url = uri("https://maven.mozilla.org/maven2") }
     }
 }
 

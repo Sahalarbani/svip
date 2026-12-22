@@ -31,6 +31,21 @@ object UpdateManager {
     private const val RELEASES_API =
         "https://api.github.com/repos/Sahalarbani/svip/releases/latest"
 
+    /**
+     * Prefix asset versi ini. Gecko memilih ABI dari
+     * Build.SUPPORTED_ABIS perangkat (arm64 didahulukan), Lite
+     * universal tanpa native lib. Asset versi/ABI lain tidak
+     * pernah diambil.
+     */
+    fun assetPrefix(): String {
+        val base = BuildConfig.UPDATE_ASSET_PREFIX
+        if (!base.contains("Gecko")) return base
+        val abi = Build.SUPPORTED_ABIS.firstOrNull {
+            it == "arm64-v8a" || it == "armeabi-v7a"
+        } ?: "arm64-v8a"
+        return base + abi + "-"
+    }
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
@@ -62,12 +77,12 @@ object UpdateManager {
             for (i in 0 until assets.length()) {
                 val asset = assets.getJSONObject(i)
                 val name = asset.optString("name")
-                if (!name.startsWith(BuildConfig.UPDATE_ASSET_PREFIX, ignoreCase = true)) continue
+                if (!name.startsWith(assetPrefix(), ignoreCase = true)) continue
                 if (!name.endsWith(".apk", ignoreCase = true)) continue
                 val url = asset.optString("browser_download_url")
                 if (url.isBlank()) continue
                 val assetVersion = name
-                    .removePrefix(BuildConfig.UPDATE_ASSET_PREFIX)
+                    .removePrefix(assetPrefix())
                     .removeSuffix(".apk")
                     .removePrefix("v").removePrefix("V")
                     .takeWhile { it.isDigit() || it == '.' }
@@ -118,8 +133,8 @@ object UpdateManager {
         onProgress: (Int) -> Unit
     ): File? {
         cleanOldApks(context)
-        val partFile = File(updateDir(context), "${BuildConfig.UPDATE_ASSET_PREFIX}v${info.versionName}.apk.part")
-        val apkFile = File(updateDir(context), "${BuildConfig.UPDATE_ASSET_PREFIX}v${info.versionName}.apk")
+        val partFile = File(updateDir(context), "${assetPrefix()}v${info.versionName}.apk.part")
+        val apkFile = File(updateDir(context), "${assetPrefix()}v${info.versionName}.apk")
         val request = Request.Builder().url(info.downloadUrl).build()
         try {
             client.newCall(request).execute().use { response ->
