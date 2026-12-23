@@ -31,8 +31,8 @@ android {
         create("gecko64") {
             dimension = "engine"
             applicationIdSuffix = ".gecko"
-            versionCode = 10206
-            versionName = "1.2.6"
+            versionCode = 10207
+            versionName = "1.2.7"
             ndk { abiFilters += "arm64-v8a" }
             buildConfigField(
                 "String", "UPDATE_ASSET_PREFIX", "\"SVIPGecko-\""
@@ -41,8 +41,8 @@ android {
         create("gecko32") {
             dimension = "engine"
             applicationIdSuffix = ".gecko"
-            versionCode = 10206
-            versionName = "1.2.6"
+            versionCode = 10207
+            versionName = "1.2.7"
             ndk { abiFilters += "armeabi-v7a" }
             buildConfigField(
                 "String", "UPDATE_ASSET_PREFIX", "\"SVIPGecko-\""

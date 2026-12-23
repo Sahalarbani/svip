@@ -322,3 +322,18 @@ Pending uji HP ulang: background layar mati, iklan, login.
   console [SVIP] untuk respons youtubei selesai/gagal.
   Pending uji HP: feed termuat, background layar mati, iklan,
   login picker email terisi, popup update.
+- v1.2.6 terbukti HP user 2026-12-23: feed termuat, popup
+  update bekerja, ekstensi 3.0 tersambung, error native
+  manifest berhenti. Login picker terbukti SAMPAH: daftar
+  email muncul tapi klik hanya menyalin ke clipboard.
+  Akar: login.js membaca storage SEKALI saat document_idle,
+  padahal email dipilih sesudah halaman termuat; tidak ada
+  storage.onChanged/pesan langsung, dan aplikasi menyalin
+  clipboard tanpa syarat. v1.2.7 (ekstensi 3.1): background
+  kirim pesan langsung ke tab accounts.google.com + storage,
+  login.js dengarkan onChanged + runtime.onMessage, isi via
+  native setter + InputEvent, tekan Berikutnya otomatis,
+  clipboard hanya bila port ekstensi tidak tersambung.
+  Log diagnostik [SVIP] login tanpa alamat email.
+  Pending uji HP: email terisi + Berikutnya tertekan,
+  background layar mati, iklan tetap hilang.

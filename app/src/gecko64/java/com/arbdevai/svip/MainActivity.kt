@@ -684,9 +684,16 @@ class MainActivity : ComponentActivity() {
         if (requestCode != REQUEST_ACCOUNT_PICKER) return
         val email = data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
             ?: return
-        // Kirim ke ekstensi untuk diisi ke form; salin juga ke
-        // clipboard sebagai cadangan bila pengisian otomatis gagal.
-        GeckoRuntimeHolder.sendEmailToExtension(email)
+        // Kirim ke ekstensi untuk diisi ke form. Clipboard HANYA
+        // bila port ekstensi tidak tersambung; menyalin selalu
+        // membuat user mengira itu jalur utamanya (terbukti
+        // sampah di HP 2026-12-23).
+        val sent = GeckoRuntimeHolder.sendEmailToExtension(email)
+        android.util.Log.i(
+            "SVIPUpdate",
+            "email picker dipilih, terkirim ke ekstensi=" + sent
+        )
+        if (sent) return
         try {
             val clipboard =
                 getSystemService(ClipboardManager::class.java)
@@ -939,13 +946,18 @@ object GeckoRuntimeHolder {
     @Volatile
     private var extensionPort: WebExtension.Port? = null
 
-    fun sendEmailToExtension(email: String) {
-        try {
-            extensionPort?.postMessage(
+    fun sendEmailToExtension(email: String): Boolean {
+        val port = extensionPort ?: return false
+        return try {
+            port.postMessage(
                 org.json.JSONObject().put("email", email)
             )
+            true
         } catch (e: Exception) {
-            // Port belum tersambung: clipboard jadi cadangan.
+            android.util.Log.w(
+                "SVIPUpdate", "kirim email ke ekstensi gagal", e
+            )
+            false
         }
     }
 
