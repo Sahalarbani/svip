@@ -295,3 +295,30 @@ Pending uji HP ulang: background layar mati, iklan, login.
   manifests are not supported on android"). v1.2.5: pruning hanya
   /player, cap 2 MB passthrough streaming, connectNative sambung
   ulang berkala sampai delegate siap. Belum terbukti HP.
+- v1.2.5 di HP user (10:09 WIB): feed TETAP skeleton abu-abu.
+  Log 10:19: connectNative gagal berulang tiap ~2 detik,
+  "Native manifests are not supported on android". Akar terbukti
+  dari dokumentasi GeckoView: runtime.connectNative/
+  sendNativeMessage hanya tersedia bila permission
+  "geckoViewAddons" ada di manifest ekstensi; manifest kita hanya
+  nativeMessaging+storage, jadi jatuh ke jalur native manifest
+  desktop yang tidak ada di Android. Retry loop v1.2.5 membuat
+  error itu abadi.
+- Bisect v1.2.0 (terbukti feed+background+tanpa iklan) vs
+  v1.2.2+: perubahan yang masuk bersamaan dengan skeleton:
+  filterResponseData menahan respons youtubei (browse/next di
+  v1.2.2-1.2.3, player di v1.2.5), useTrackingProtection(true),
+  content script wrappedJSObject menggantikan injeksi v1.2.0.
+  ensureBuiltIn terbukti memasang ulang bila versi ekstensi
+  berbeda, dan retry loop membuktikan ekstensi 2.2 benar jalan
+  di v1.2.5, jadi bukan ekstensi lama di profil.
+- v1.2.6 (ekstensi 3.0): kembali ke perilaku v1.2.0 yang
+  terbukti — filterResponseData dibuang total, content script
+  v1.2.0 dipulihkan, useTrackingProtection dibuang;
+  suspendMediaWhenInactive(false) dan ensureBuiltIn sebelum
+  load dipertahankan. Manifest tambah geckoViewAddons,
+  connectNative retry terbatas 10x lalu berhenti. Log
+  diagnostik: versi ekstensi aktif (logcat SVIPUpdate),
+  console [SVIP] untuk respons youtubei selesai/gagal.
+  Pending uji HP: feed termuat, background layar mati, iklan,
+  login picker email terisi, popup update.

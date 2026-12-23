@@ -260,7 +260,6 @@ class MainActivity : ComponentActivity() {
         val newSession = GeckoSession(
             GeckoSessionSettings.Builder()
                 .suspendMediaWhenInactive(false)
-                .useTrackingProtection(true)
                 .allowJavascript(true)
                 .build()
         )
@@ -985,6 +984,11 @@ object GeckoRuntimeHolder {
                                 "svip"
                             )
                         }
+                        android.util.Log.i(
+                            "SVIPUpdate",
+                            "ekstensi aktif versi=" +
+                                (extension?.metaData?.version ?: "?")
+                        )
                         extensionReady = true
                         onReady()
                     },

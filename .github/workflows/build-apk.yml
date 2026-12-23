@@ -86,11 +86,11 @@ jobs:
           G64=$(ls app/build/outputs/apk/gecko64/release/*.apk | head -n 1)
           G32=$(ls app/build/outputs/apk/gecko32/release/*.apk | head -n 1)
           cp "$LITE" "release-assets/SVIP-Lite-v1.1.5.apk"
-          cp "$G64" "release-assets/SVIPGecko-arm64-v8a-v1.2.5.apk"
-          cp "$G32" "release-assets/SVIPGecko-armeabi-v7a-v1.2.5.apk"
+          cp "$G64" "release-assets/SVIPGecko-arm64-v8a-v1.2.6.apk"
+          cp "$G32" "release-assets/SVIPGecko-armeabi-v7a-v1.2.6.apk"
           # Nama lama agar updater v1.2.0 (prefix SVIP-Gecko-) ikut melihat update ini.
-          cp "$G64" "release-assets/SVIP-Gecko-arm64-v8a-v1.2.5.apk"
-          cp "$G32" "release-assets/SVIP-Gecko-armeabi-v7a-v1.2.5.apk"
+          cp "$G64" "release-assets/SVIP-Gecko-arm64-v8a-v1.2.6.apk"
+          cp "$G32" "release-assets/SVIP-Gecko-armeabi-v7a-v1.2.6.apk"
           ls -la release-assets/
 
       - name: Generate Release Notes
@@ -109,7 +109,7 @@ jobs:
           body_path: release-notes.md
           files: |
             release-assets/SVIP-Lite-v1.1.5.apk
-            release-assets/SVIPGecko-arm64-v8a-v1.2.5.apk
-            release-assets/SVIPGecko-armeabi-v7a-v1.2.5.apk
-            release-assets/SVIP-Gecko-arm64-v8a-v1.2.5.apk
-            release-assets/SVIP-Gecko-armeabi-v7a-v1.2.5.apk
+            release-assets/SVIPGecko-arm64-v8a-v1.2.6.apk
+            release-assets/SVIPGecko-armeabi-v7a-v1.2.6.apk
+            release-assets/SVIP-Gecko-arm64-v8a-v1.2.6.apk
+            release-assets/SVIP-Gecko-armeabi-v7a-v1.2.6.apk
